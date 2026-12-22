@@ -1,0 +1,18 @@
+{
+    "name": "MM.Editor",
+    "rootNamespace": "MotionMatching",
+    "references": [
+        "GUID:163ccf79ea74478e8a6f3c8faffb678f"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

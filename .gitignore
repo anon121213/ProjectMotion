@@ -137,3 +137,9 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /src/[Aa]ssets/[Ss]ceneDependencyCache*
+
+# AI
+CLAUDE.md
+
+# Motion capture datasets (local only, too large for git)
+/Data/
