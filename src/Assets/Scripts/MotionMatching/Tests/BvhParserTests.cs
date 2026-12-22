@@ -172,6 +172,13 @@ Frame Time: 0.016667
     }
     
     [Test]
+    public void Parse_LongFrameRow_Throws()
+    {
+      string broken = TwoBranchSkeleton.Replace("11 12 13", "11 12 13 14");
+      Assert.Throws<FormatException>(() => BvhParser.ParseBvh(broken));
+    }
+    
+    [Test]
     public void Parse_LessFrames_Throws()
     {
       string broken = TwoBranchSkeleton.Replace("Frames: 2", "Frames: 1");

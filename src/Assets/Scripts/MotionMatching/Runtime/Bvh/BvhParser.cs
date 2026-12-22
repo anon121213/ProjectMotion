@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using Unity.Mathematics;
 
@@ -51,7 +50,7 @@ namespace MotionMatching.Bvh
     {
       Stack<int> parentIndexes = new();
       float[] motion = null;
-      string previousLine = null;
+      ReadOnlySpan<char> previousLine = null;
       int index = 0;
       int writeIndex = 0;
       int frame = 0;
@@ -59,65 +58,90 @@ namespace MotionMatching.Bvh
       int channelsPerFrame = -1;
       float frameTime = 0;
       bool reedFrames = false;
-      
+
       List<string> names = new List<string>();
       List<int> parents = new List<int>();
       List<float3> offsets = new List<float3>();
       List<int> channelStart = new List<int>();
       List<int> channelCount = new List<int>();
       List<BvhChannel> channelTypes = new List<BvhChannel>();
-      
-      using var reader = new StringReader(bvh);
-      while (reader.ReadLine() is { } rawLine)
+
+      ReadOnlySpan<char> text = bvh;
+      while (text.Length > 0)
       {
-        var line = rawLine.Trim();
-        var lowerInvariant = line.ToLowerInvariant();
-        if (lowerInvariant.Length == 0)
+        int lineEndIndex = text.IndexOf('\n');
+        
+        ReadOnlySpan<char> line;
+        if (lineEndIndex == -1)
+        {
+          line = text.Trim();
+          text = default;
+        }
+        else
+        {
+          line = text[..lineEndIndex].Trim();
+          text = text[(lineEndIndex + 1)..];
+        }
+
+        if (line.Length == 0)
           continue;
 
-        if (lowerInvariant.Contains("frames:"))
+        ReadOnlySpan<char> rest = line;
+        var token = NextToken(ref rest);
+
+        if (token.Equals("frames:", StringComparison.OrdinalIgnoreCase))
+          frameCount = int.Parse(NextToken(ref rest));
+        else if (line.Contains("frame time:", StringComparison.OrdinalIgnoreCase))
         {
-          var parts = lowerInvariant.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-          frameCount = int.Parse(parts[1]);
-        }
-        else if (lowerInvariant.Contains("frame time:"))
-        {
-          var parts = lowerInvariant.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-          frameTime = float.Parse(parts[2], CultureInfo.InvariantCulture);
+          NextToken(ref rest);
+          frameTime = float.Parse(NextToken(ref rest), NumberStyles.Float, CultureInfo.InvariantCulture);
           reedFrames = true;
         }
         else if (reedFrames)
         {
           frame++;
-          var parts = lowerInvariant.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-          
+
           if (channelsPerFrame == -1)
             channelsPerFrame = channelCount.Sum();
 
-          if (parts.Length != channelsPerFrame)
-            throw new FormatException($"Frame {frame} expected {channelsPerFrame} channels but found {parts.Length} channels");
-
           if (frame > frameCount)
             throw new FormatException($"Was expected {frameCount}, was {frame}");
-          
+
           motion ??= new float[frameCount * channelsPerFrame];
 
-          foreach (var part in parts)
+          motion[writeIndex] = float.Parse(token, NumberStyles.Float, CultureInfo.InvariantCulture);
+          writeIndex++;
+          int count = 1;
+
+          while (true)
           {
-            motion[writeIndex] = float.Parse(part, CultureInfo.InvariantCulture);
+            var newToken = NextToken(ref rest);
+
+            if (newToken.IsEmpty)
+              break;
+
+            if (motion.Length - 1 < writeIndex)
+              throw new FormatException($"In frame {frame} more than {motion.Length - 1} motions");
+
+            motion[writeIndex] = float.Parse(newToken, NumberStyles.Float, CultureInfo.InvariantCulture);
             writeIndex++;
-          } 
+            count++;
+          }
+
+          if (count != channelsPerFrame)
+            throw new FormatException(
+              $"Frame {frame} expected {channelsPerFrame} channels but found {count} channels");
         }
-        else if (lowerInvariant == "{" || lowerInvariant.EndsWith('{'))
+        else if (line.SequenceEqual("{") || line.EndsWith("{", StringComparison.Ordinal))
         {
           if (previousLine != null && previousLine.StartsWith("ROOT ", StringComparison.OrdinalIgnoreCase))
-            names.Add(previousLine["ROOT ".Length..].TrimStart());
+            names.Add(previousLine["ROOT ".Length..].TrimStart().ToString());
           else if (previousLine != null && previousLine.StartsWith("JOINT ", StringComparison.OrdinalIgnoreCase))
-            names.Add(previousLine["JOINT ".Length..].TrimStart());
+            names.Add(previousLine["JOINT ".Length..].TrimStart().ToString());
           else if (previousLine != null && previousLine.StartsWith("END ", StringComparison.OrdinalIgnoreCase))
             names.Add(names[^1] + "_End");
           else if (previousLine != null)
-            names.Add(previousLine);
+            names.Add(previousLine.ToString());
 
           if (parents.Count == 0)
           {
@@ -140,49 +164,67 @@ namespace MotionMatching.Bvh
             channelStart.Add(channelCount[^1] + channelStart[^1]);
             channelCount.Add(0);
           }
-          
+
           index++;
         }
-        else if (lowerInvariant.Contains("offset"))
+        else if (token.Equals("offset", StringComparison.OrdinalIgnoreCase))
         {
-          var parts = lowerInvariant.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-          offsets.Add(new float3(float.Parse(parts[1], CultureInfo.InvariantCulture), float.Parse(parts[2], CultureInfo.InvariantCulture), float.Parse(parts[3], CultureInfo.InvariantCulture)));
+          offsets.Add(new float3(float.Parse(NextToken(ref rest), NumberStyles.Float, CultureInfo.InvariantCulture),
+            float.Parse(NextToken(ref rest), NumberStyles.Float, CultureInfo.InvariantCulture),
+            float.Parse(NextToken(ref rest), NumberStyles.Float, CultureInfo.InvariantCulture)));
         }
-        else if (lowerInvariant.Contains("channels"))
+        else if (token.Equals("channels", StringComparison.OrdinalIgnoreCase))
         {
-          var parts = lowerInvariant.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-          channelCount[^1] = int.Parse(parts[1]);
+          channelCount[^1] = int.Parse(NextToken(ref rest));
 
-          foreach (var part in parts)
+          for (int i = 0; i < channelCount[^1]; i++)
           {
-            if (part.Contains("xpos")) channelTypes.Add(BvhChannel.XPosition);
-            if (part.Contains("ypos")) channelTypes.Add(BvhChannel.YPosition);
-            if (part.Contains("zpos")) channelTypes.Add(BvhChannel.ZPosition);
-            if (part.Contains("xrot")) channelTypes.Add(BvhChannel.XRotation);
-            if (part.Contains("yrot")) channelTypes.Add(BvhChannel.YRotation);
-            if (part.Contains("zrot")) channelTypes.Add(BvhChannel.ZRotation);
+            var nexToken = NextToken(ref rest);
+            if (nexToken.Contains("xpos", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.XPosition);
+            if (nexToken.Contains("ypos", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.YPosition);
+            if (nexToken.Contains("zpos", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.ZPosition);
+            if (nexToken.Contains("xrot", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.XRotation);
+            if (nexToken.Contains("yrot", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.YRotation);
+            if (nexToken.Contains("zrot", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.ZRotation);
           }
         }
-        else if (lowerInvariant == "}" || lowerInvariant.EndsWith('}'))
+        else if (line.SequenceEqual("}") || line.EndsWith("}", StringComparison.Ordinal))
         {
           parentIndexes.Pop();
         }
-        
+
         previousLine = line;
       }
 
       if (frame != frameCount)
         throw new FormatException($"Was expected {frameCount}, was {frame}");
-      
+
       return new BvhData(
-          names.ToArray(), 
-          parents.ToArray(),
-          offsets.ToArray(),
-          channelStart.ToArray(), 
-          channelCount.ToArray(),
-          channelTypes.ToArray(),
-          frame, frameTime, motion
-        );
+        names.ToArray(),
+        parents.ToArray(),
+        offsets.ToArray(),
+        channelStart.ToArray(),
+        channelCount.ToArray(),
+        channelTypes.ToArray(),
+        frame, frameTime, motion
+      );
+    }
+
+    private static ReadOnlySpan<char> NextToken(ref ReadOnlySpan<char> rest)
+    {
+      rest = rest.TrimStart();
+      var indexOfSpace = rest.IndexOf(' ');
+
+      if (indexOfSpace == -1)
+      {
+        var last = rest;
+        rest = default;
+        return last;
+      }
+
+      var word = rest[..indexOfSpace];
+      rest = rest[indexOfSpace..];
+      return word;
     }
   }
 }
