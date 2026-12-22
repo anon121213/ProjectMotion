@@ -213,7 +213,7 @@ namespace MotionMatching.Bvh
     private static ReadOnlySpan<char> NextToken(ref ReadOnlySpan<char> rest)
     {
       rest = rest.TrimStart();
-      var indexOfSpace = rest.IndexOf(' ');
+      var indexOfSpace = rest.IndexOfAny(' ', '\t');
 
       if (indexOfSpace == -1)
       {
