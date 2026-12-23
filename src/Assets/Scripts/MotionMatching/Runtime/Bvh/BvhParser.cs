@@ -19,7 +19,7 @@ namespace MotionMatching.Bvh
     public float[] Motion { get; }
 
     public BvhData(string[] names, int[] parents, float3[] offsets, int[] channelStart, int[] channelCount,
-      BvhChannel[] channelTypes, int frameCount, float franeTime, float[] motion)
+      BvhChannel[] channelTypes, int frameCount, float frameTime, float[] motion)
     {
       Names = names;
       Parents = parents;
@@ -28,7 +28,7 @@ namespace MotionMatching.Bvh
       ChannelCount = channelCount;
       ChannelTypes = channelTypes;
       FrameCount = frameCount;
-      FrameTime = franeTime;
+      FrameTime = frameTime;
       Motion = motion;
     }
   }
@@ -57,7 +57,7 @@ namespace MotionMatching.Bvh
       int frameCount = 0;
       int channelsPerFrame = -1;
       float frameTime = 0;
-      bool reedFrames = false;
+      bool readFrames = false;
 
       List<string> names = new List<string>();
       List<int> parents = new List<int>();
@@ -94,10 +94,10 @@ namespace MotionMatching.Bvh
         else if (line.Contains("frame time:", StringComparison.OrdinalIgnoreCase))
         {
           NextToken(ref rest);
-          frameTime = float.Parse(NextToken(ref rest), NumberStyles.Float, CultureInfo.InvariantCulture);
-          reedFrames = true;
+          frameTime = ParseFloat(NextToken(ref rest));
+          readFrames = true;
         }
-        else if (reedFrames)
+        else if (readFrames)
         {
           frame++;
 
@@ -109,7 +109,7 @@ namespace MotionMatching.Bvh
 
           motion ??= new float[frameCount * channelsPerFrame];
 
-          motion[writeIndex] = float.Parse(token, NumberStyles.Float, CultureInfo.InvariantCulture);
+          motion[writeIndex] = ParseFloat(token);
           writeIndex++;
           int count = 1;
 
@@ -123,7 +123,7 @@ namespace MotionMatching.Bvh
             if (motion.Length - 1 < writeIndex)
               throw new FormatException($"In frame {frame} more than {motion.Length - 1} motions");
 
-            motion[writeIndex] = float.Parse(newToken, NumberStyles.Float, CultureInfo.InvariantCulture);
+            motion[writeIndex] = ParseFloat(newToken);
             writeIndex++;
             count++;
           }
@@ -169,9 +169,11 @@ namespace MotionMatching.Bvh
         }
         else if (token.Equals("offset", StringComparison.OrdinalIgnoreCase))
         {
-          offsets.Add(new float3(float.Parse(NextToken(ref rest), NumberStyles.Float, CultureInfo.InvariantCulture),
-            float.Parse(NextToken(ref rest), NumberStyles.Float, CultureInfo.InvariantCulture),
-            float.Parse(NextToken(ref rest), NumberStyles.Float, CultureInfo.InvariantCulture)));
+          offsets.Add(new float3(
+            ParseFloat(NextToken(ref rest)),
+            ParseFloat(NextToken(ref rest)),
+            ParseFloat(NextToken(ref rest))
+          ));
         }
         else if (token.Equals("channels", StringComparison.OrdinalIgnoreCase))
         {
@@ -179,13 +181,13 @@ namespace MotionMatching.Bvh
 
           for (int i = 0; i < channelCount[^1]; i++)
           {
-            var nexToken = NextToken(ref rest);
-            if (nexToken.Contains("xpos", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.XPosition);
-            if (nexToken.Contains("ypos", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.YPosition);
-            if (nexToken.Contains("zpos", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.ZPosition);
-            if (nexToken.Contains("xrot", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.XRotation);
-            if (nexToken.Contains("yrot", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.YRotation);
-            if (nexToken.Contains("zrot", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.ZRotation);
+            var nextToken = NextToken(ref rest);
+            if (nextToken.Contains("xpos", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.XPosition);
+            if (nextToken.Contains("ypos", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.YPosition);
+            if (nextToken.Contains("zpos", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.ZPosition);
+            if (nextToken.Contains("xrot", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.XRotation);
+            if (nextToken.Contains("yrot", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.YRotation);
+            if (nextToken.Contains("zrot", StringComparison.OrdinalIgnoreCase)) channelTypes.Add(BvhChannel.ZRotation);
           }
         }
         else if (line.SequenceEqual("}") || line.EndsWith("}", StringComparison.Ordinal))
@@ -226,5 +228,8 @@ namespace MotionMatching.Bvh
       rest = rest[indexOfSpace..];
       return word;
     }
+
+    private static float ParseFloat(ReadOnlySpan<char> token) => 
+      float.Parse(token, NumberStyles.Float, CultureInfo.InvariantCulture);
   }
 }

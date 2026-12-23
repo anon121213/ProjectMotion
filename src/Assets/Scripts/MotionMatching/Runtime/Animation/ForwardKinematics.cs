@@ -8,8 +8,6 @@ namespace MotionMatching.Animation
     public static void ComputePose(in BvhData data, int frame, float3[] positions, quaternion[] rotations)
     {
       int motionStartIndex = frame * data.ChannelTypes.Length;
-      int motionIndex = 0;
-
       for (int joint = 0; joint < data.Parents.Length; joint++)
       {
         int parent = data.Parents[joint];
@@ -18,22 +16,22 @@ namespace MotionMatching.Animation
 
         for (int channel = 0; channel < data.ChannelCount[joint]; channel++)
         {
-          switch (data.ChannelTypes[data.ChannelStart[joint] + channel])
+          int channelIndex = data.ChannelStart[joint] + channel;
+          
+          switch (data.ChannelTypes[channelIndex])
           {
             case BvhChannel.XPosition:
-              position.x += data.Motion[motionStartIndex + motionIndex];
+              position.x += data.Motion[motionStartIndex + channelIndex];
               break;
 
             case BvhChannel.YPosition:
-              position.y += data.Motion[motionStartIndex + motionIndex];
+              position.y += data.Motion[motionStartIndex + channelIndex];
               break;
 
             case BvhChannel.ZPosition:
-              position.z += data.Motion[motionStartIndex + motionIndex];
+              position.z += data.Motion[motionStartIndex + channelIndex];
               break;
           }
-
-          motionIndex++;
         }
 
         if (parent >= 0)
