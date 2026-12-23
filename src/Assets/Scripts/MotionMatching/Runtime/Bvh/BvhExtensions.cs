@@ -4,10 +4,12 @@ namespace MotionMatching.Bvh
 {
   public static class BvhExtensions
   {
+    private const float MetersPerUnit = 0.01f;
+    
     public static BvhData ToUnityInPlace(this BvhData bvhData)
     {
       for (var i = 0; i < bvhData.Offsets.Length; i++) 
-        bvhData.Offsets[i] *= new float3(-0.01f, 0.01f, 0.01f);
+        bvhData.Offsets[i] *= new float3(-MetersPerUnit, MetersPerUnit, MetersPerUnit);
 
       int channelTypeIndex = 0;
       for (var i = 0; i < bvhData.Motion.Length; i++)
@@ -18,12 +20,12 @@ namespace MotionMatching.Bvh
         switch (bvhData.ChannelTypes[channelTypeIndex])
         {
           case BvhChannel.XPosition:
-            bvhData.Motion[i] *= -0.01f;
+            bvhData.Motion[i] *= -MetersPerUnit;
             break;
           
           case BvhChannel.YPosition:
           case BvhChannel.ZPosition:
-            bvhData.Motion[i] *= 0.01f;
+            bvhData.Motion[i] *= MetersPerUnit;
             break;
 
           case BvhChannel.YRotation:
