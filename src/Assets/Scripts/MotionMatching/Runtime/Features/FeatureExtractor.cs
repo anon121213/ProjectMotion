@@ -8,9 +8,10 @@ namespace MotionMatching.Features
 {
   public sealed class FeatureExtractor
   {
+    public const int FeaturesPerTrajectory = 4;
+    
     private const int FeaturesPerJoint = 6;
     private const int FeaturesPerSpeed = 3;
-    private const int FeaturesPerTrajectory = 4;
     
     private readonly BvhData _data;
     private readonly float3[] _positions;
@@ -29,6 +30,9 @@ namespace MotionMatching.Features
       _jointIndexes.Length * FeaturesPerJoint +
       FeaturesPerSpeed +
       _trajectoryFramesOffsets.Length * FeaturesPerTrajectory;
+    
+    public int TrajectoryStart => 
+      _jointIndexes.Length * FeaturesPerJoint + FeaturesPerSpeed;
 
     public FeatureExtractor(BvhData data, string[] jointNames, string hipsName, float[] trajectoryTimes)
     {

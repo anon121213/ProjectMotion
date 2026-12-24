@@ -9,6 +9,9 @@ namespace MotionMatching.Features
     public static float3 GetLocalPosition(float3 worldPosition, float3 hipsPosition, quaternion heading) => 
       math.mul(math.inverse(heading), worldPosition - hipsPosition);
     
+    public static float3 GetWorldPosition(float3 localPosition, float3 hipsPosition, quaternion heading) => 
+      math.mul(heading, localPosition) + hipsPosition;
+    
     public static quaternion GetHeading(quaternion hipsRotation)
     {
       float3 forward = math.mul(hipsRotation, HipsForward);
