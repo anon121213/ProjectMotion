@@ -24,7 +24,7 @@ namespace MotionMatching.Search
     public static int FindBest(FeatureDatabase database, ReadOnlySpan<float> query)
     {
       var bestCost = float.MaxValue;
-      var bestRaw = -1;
+      var bestRow = -1;
       
       for (int i = 0; i < database.RowCount; i++)
       {
@@ -34,11 +34,26 @@ namespace MotionMatching.Search
         if (bestCost < cost)
           continue;
         
-        bestRaw = i;
+        bestRow = i;
         bestCost = cost;
       }
       
-      return bestRaw;
+      return bestRow;
+    }
+
+    public static void BuildQuery(FeatureDatabase database, int currentRow, int trajectoryStart,
+      ReadOnlySpan<float> trajectory, Span<float> query)
+    {
+      var row = database.GetRow(currentRow);
+      row.CopyTo(query);
+      
+      for (var i = 0; i < query.Length; i++)
+      {
+        if (i < trajectoryStart)
+          continue;
+        
+        query[i] = database.NormalizeValue(i, trajectory[i - trajectoryStart]);
+      }
     }
   }
 }

@@ -2,6 +2,7 @@ using System;
 using MotionMatching.Features;
 using MotionMatching.Search;
 using NUnit.Framework;
+using Unity.Mathematics;
 using static MotionMatching.Tests.FeatureTestData;
 
 namespace MotionMatching.Tests
@@ -82,6 +83,49 @@ namespace MotionMatching.Tests
       Assert.Throws<ArgumentException>(() => MotionSearch.FindBest(database, new float[2]));
     }
 
+    // ---------- Query ----------
+
+    // Feature 0 plays the legs, features 1 and 2 play the trajectory.
+    // Feature 1 has mean 20 and deviation 8.164966, features 0 and 2 have mean 3 and deviation 2.160247.
+    [TestCase(0, -0.925820f)]
+    [TestCase(1, -0.462910f)]
+    [TestCase(2, 1.388730f)]
+    public void BuildQuery_KeepsLegsAndReplacesTrajectory(int currentRow, float legs)
+    {
+      var query = new float[3];
+
+      MotionSearch.BuildQuery(LegsAndTrajectory(), currentRow, 1, new[] { 30f, 1f }, query);
+
+      Assert.AreEqual(legs, query[0], Tolerance, "legs of the current row");
+      Assert.AreEqual(1.224745f, query[1], Tolerance, "trajectory, normalized");
+      Assert.AreEqual(-0.925820f, query[2], Tolerance, "trajectory, normalized");
+    }
+
+    [Test]
+    public void BuildQuery_DoesNotChangeDatabase()
+    {
+      FeatureDatabase database = LegsAndTrajectory();
+      float[] before = database.GetRow(1).ToArray();
+
+      MotionSearch.BuildQuery(database, 1, 1, new[] { 500f, -500f }, new float[3]);
+
+      CollectionAssert.AreEqual(before, database.GetRow(1).ToArray());
+    }
+
+    // The player wants exactly what the animation already does, so there is no reason to jump.
+    [TestCase(0, 10f, 1f)]
+    [TestCase(1, 30f, 2f)]
+    [TestCase(2, 20f, 6f)]
+    public void BuildQuery_TrajectoryOfCurrentRow_FindsCurrentRow(int currentRow, float first, float second)
+    {
+      FeatureDatabase database = LegsAndTrajectory();
+      var query = new float[3];
+
+      MotionSearch.BuildQuery(database, currentRow, 1, new[] { first, second }, query);
+
+      Assert.AreEqual(currentRow, MotionSearch.FindBest(database, query));
+    }
+
     // ---------- Real file ----------
 
     [Test]
@@ -91,6 +135,44 @@ namespace MotionMatching.Tests
 
       foreach (int row in new[] { 0, 681, 1673, database.RowCount - 1 })
         Assert.AreEqual(row, MotionSearch.FindBest(database, database.GetRow(row)));
+    }
+
+    // The same legs and three sticks: 30 degrees to the left, forward, 30 degrees to the right.
+    // Feature 25 is where the person looks after 0.6 s, more is further to the right.
+    [TestCase(681)]
+    [TestCase(1673)]
+    public void BuildQuery_NeutralWalk_StickTurnsTheCharacter(int currentRow)
+    {
+      FeatureDatabase database = NeutralWalk();
+
+      float left = database.GetRow(FindForStick(database, currentRow, -30f))[25];
+      float forward = database.GetRow(FindForStick(database, currentRow, 0f))[25];
+      float right = database.GetRow(FindForStick(database, currentRow, 30f))[25];
+
+      Assert.Less(left, forward - 0.5f);
+      Assert.Greater(right, forward + 0.5f);
+    }
+
+    // ---------- Helpers ----------
+
+    private static FeatureDatabase LegsAndTrajectory() => Database(1, 3,
+      new float3(1f, 10f, 1f),
+      new float3(2f, 30f, 2f),
+      new float3(6f, 20f, 6f));
+
+    private static int FindForStick(FeatureDatabase database, int currentRow, float degrees)
+    {
+      const float WalkSpeed = 0.7f;
+      const int TrajectoryStart = 15;
+
+      math.sincos(math.radians(degrees), out float right, out float forward);
+      var look = new float2(right, forward);
+      var trajectory = new float[12];
+      DesiredTrajectory.Write(look * WalkSpeed, look, new[] { 0.2f, 0.4f, 0.6f }, trajectory);
+
+      var query = new float[27];
+      MotionSearch.BuildQuery(database, currentRow, TrajectoryStart, trajectory, query);
+      return MotionSearch.FindBest(database, query);
     }
   }
 }

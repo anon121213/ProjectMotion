@@ -81,6 +81,39 @@ namespace MotionMatching.Tests
           Assert.AreEqual(0f, database.GetRow(row)[feature], $"row {row}, feature {feature}");
     }
 
+    // Speeds 1, 2, 6: mean 3, deviation 2.160247. The value does not have to be in the database.
+    [TestCase(1f, -0.925820f)]
+    [TestCase(3f, 0f)]
+    [TestCase(6f, 1.388730f)]
+    [TestCase(100f, 44.902270f)]
+    public void NormalizeValue_UsesMeanAndDeviationOfDatabase(float value, float expected)
+    {
+      FeatureDatabase database = Database(1, 3, Step(1f), Step(2f), Step(6f));
+
+      Assert.AreEqual(expected, database.NormalizeValue(2, value), Tolerance);
+    }
+
+    // The same 2 is an ordinary value for feature 2 and a very small one for feature 0.
+    [Test]
+    public void NormalizeValue_EveryFeatureHasItsOwnScale()
+    {
+      FeatureDatabase database = Database(1, 3,
+        new float3(100f, 0f, 1f),
+        new float3(200f, 0f, 2f),
+        new float3(300f, 0f, 3f));
+
+      Assert.AreEqual(0f, database.NormalizeValue(2, 2f), Tolerance);
+      Assert.AreEqual(-2.424996f, database.NormalizeValue(0, 2f), Tolerance);
+    }
+
+    [Test]
+    public void NormalizeValue_FeatureThatNeverChanges_IsZero()
+    {
+      FeatureDatabase database = Database(1, 3, Step(1f), Step(2f), Step(6f));
+
+      Assert.AreEqual(0f, database.NormalizeValue(0, 5f));
+    }
+
     // ---------- Bad input ----------
 
     // The clip has frames 0 to 3. Frame 0 has no velocity, frame 4 does not exist.
