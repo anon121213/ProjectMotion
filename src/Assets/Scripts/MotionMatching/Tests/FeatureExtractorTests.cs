@@ -14,8 +14,9 @@ namespace MotionMatching.Tests
     private const float FrameTime = 0.5f;
     private const string FilePath = "../Data/100STYLE/Neutral/Neutral_FW.bvh";
 
-    // Two joints with position and velocity, then the hips velocity.
-    private const int FeatureCount = 15;
+    // Two joints with position and velocity, the hips velocity, two trajectory points.
+    private const int FeatureCount = 23;
+    private const int TrajectoryStart = 15;
 
     private static readonly string[] Feet = { "LeftFoot", "RightFoot" };
 
@@ -27,6 +28,15 @@ namespace MotionMatching.Tests
     private static readonly float3 RightBefore = new float3(1.1f, 0.1f, 1.3f);
     private static readonly float3 RightAfter = new float3(1.1f, 0.2f, 2.3f);
 
+    // Where the hips go next: ahead and to the right looking 30 degrees right, then back a little looking left.
+    private static readonly float3 HipsNext = new float3(1.3f, 0.8f, 2.6f);
+    private static readonly float3 HipsLater = new float3(1.5f, 0.95f, 2.4f);
+    private const float TurnNext = 30f;
+    private const float TurnLater = -90f;
+
+    // The feet of the future frames are not features, so they stay far away to be noticed if they get in.
+    private static readonly float3 Far = new float3(7f, 3f, -4f);
+
     // The same step in the character space, meters and meters per second.
     private static readonly float[] StepFeatures =
     {
@@ -35,12 +45,16 @@ namespace MotionMatching.Tests
       0.1f, -0.7f, 0.3f,  // right foot position
       0f, 0.2f, 2f,       // right foot velocity
       0f, 0f, 1f,         // hips velocity
+      0.3f, 0.6f,         // one frame later: hips position x z
+      0.5f, 0.8660254f,   // one frame later: facing x z
+      0.5f, 0.4f,         // two frames later: hips position x z
+      -1f, 0f,            // two frames later: facing x z
     };
 
     // ---------- Values and layout ----------
 
     [Test]
-    public void Extract_Step_WritesEveryJointThenHips()
+    public void Extract_Step_WritesJointsThenHipsThenTrajectory()
     {
       AssertFeatures(StepFeatures, Extract(StepClip(FrameTime), Feet, 1));
     }
@@ -57,6 +71,8 @@ namespace MotionMatching.Tests
         -0.1f, -0.9f, 0.1f,
         0f, 0f, 0f,
         0f, 0f, 1f,
+        0.3f, 0.6f, 0.5f, 0.8660254f,
+        0.5f, 0.4f, -1f, 0f,
       }, actual);
     }
 
@@ -74,7 +90,9 @@ namespace MotionMatching.Tests
 
       BvhData data = Clip(FrameTime,
         Frame(Place(HipsBefore), Place(LeftFoot), Place(RightBefore), turn + 30f, lean + 5f),
-        Frame(Place(HipsAfter), Place(LeftFoot), Place(RightAfter), turn, lean));
+        Frame(Place(HipsAfter), Place(LeftFoot), Place(RightAfter), turn, lean),
+        Frame(Place(HipsNext), Far, Far, turn + TurnNext, lean + 7f),
+        Frame(Place(HipsLater), Far, Far, turn + TurnLater, lean - 12f));
 
       AssertFeatures(StepFeatures, Extract(data, Feet, 1));
     }
@@ -94,14 +112,43 @@ namespace MotionMatching.Tests
     [Test]
     public void Extract_Velocity_UsesPreviousFrame()
     {
-      var far = new float3(7f, 3f, -4f);
       BvhData data = Clip(FrameTime,
-        Frame(far, far, far),
+        Frame(Far, Far, Far),
         Frame(HipsBefore, LeftFoot, RightBefore),
         Frame(HipsAfter, LeftFoot, RightAfter),
-        Frame(far, far, far));
+        Frame(HipsNext, Far, Far, TurnNext),
+        Frame(HipsLater, Far, Far, TurnLater),
+        Frame(Far, Far, Far));
 
       AssertFeatures(StepFeatures, Extract(data, Feet, 2));
+    }
+
+    // ---------- Trajectory ----------
+
+    [Test]
+    public void Extract_TrajectoryTimes_FollowTheList()
+    {
+      var features = new float[FeatureCount];
+      new FeatureExtractor(StepClip(FrameTime), Feet, "Hips", new[] { 2f * FrameTime, FrameTime }).Extract(1, features);
+
+      AssertFeatures(new[] { 0.5f, 0.4f, -1f, 0f, 0.3f, 0.6f, 0.5f, 0.8660254f }, features[TrajectoryStart..]);
+    }
+
+    // 0.2 / 0.016667 is 11.99976: the time must be rounded, not cut to 11 frames.
+    [TestCase(0.2f, 12)]
+    [TestCase(0.4f, 24)]
+    [TestCase(0.6f, 36)]
+    public void Extract_TrajectoryTime_IsRoundedToNearestFrame(float time, int expectedFrames)
+    {
+      const float metersPerFrame = 0.1f;
+      var frames = new float[40][];
+      for (int i = 0; i < frames.Length; i++)
+        frames[i] = Frame(new float3(0f, 0.9f, i * metersPerFrame), Far, Far);
+
+      var features = new float[TrajectoryStart + 4];
+      new FeatureExtractor(Clip(0.016667f, frames), Feet, "Hips", new[] { time }).Extract(1, features);
+
+      Assert.AreEqual(expectedFrames * metersPerFrame, features[TrajectoryStart + 1], Tolerance, "trajectory position z");
     }
 
     // ---------- Writing to the span ----------
@@ -109,7 +156,7 @@ namespace MotionMatching.Tests
     [Test]
     public void Extract_CalledTwice_WritesFromTheStart()
     {
-      var extractor = new FeatureExtractor(StepClip(FrameTime), Feet, "Hips");
+      var extractor = new FeatureExtractor(StepClip(FrameTime), Feet, "Hips", Times(FrameTime));
       var features = new float[FeatureCount];
 
       extractor.Extract(1, features);
@@ -125,7 +172,8 @@ namespace MotionMatching.Tests
       var all = new float[FeatureCount * 3];
       Array.Fill(all, 100f);
 
-      new FeatureExtractor(StepClip(FrameTime), Feet, "Hips").Extract(1, all.AsSpan(FeatureCount, FeatureCount));
+      new FeatureExtractor(StepClip(FrameTime), Feet, "Hips", Times(FrameTime))
+        .Extract(1, all.AsSpan(FeatureCount, FeatureCount));
 
       AssertFeatures(StepFeatures, all.AsSpan(FeatureCount, FeatureCount).ToArray());
       for (int i = 0; i < FeatureCount; i++)
@@ -137,13 +185,26 @@ namespace MotionMatching.Tests
 
     // ---------- Bad input ----------
 
-    // The clip has frames 0 and 1. Frame 0 has no previous frame, so it has no velocity.
+    // The clip has frames 0 to 3 and the trajectory looks 2 frames ahead, so only frame 1 has all its neighbours:
+    // frame 0 has no previous frame, frames 2 and 3 have no frame at the end of the trajectory.
     [TestCase(-1)]
     [TestCase(0)]
     [TestCase(2)]
+    [TestCase(3)]
+    [TestCase(4)]
     public void Extract_FrameWithoutNeighbour_Throws(int frame)
     {
-      var extractor = new FeatureExtractor(StepClip(FrameTime), Feet, "Hips");
+      var extractor = new FeatureExtractor(StepClip(FrameTime), Feet, "Hips", Times(FrameTime));
+
+      Assert.Throws<ArgumentOutOfRangeException>(() => extractor.Extract(frame, new float[FeatureCount]));
+    }
+
+    // The longest time decides where the clip ends, wherever it is in the list.
+    [TestCase(2)]
+    [TestCase(3)]
+    public void Extract_LongestTimeIsFirst_StillThrowsAtTheEnd(int frame)
+    {
+      var extractor = new FeatureExtractor(StepClip(FrameTime), Feet, "Hips", new[] { 2f * FrameTime, FrameTime });
 
       Assert.Throws<ArgumentOutOfRangeException>(() => extractor.Extract(frame, new float[FeatureCount]));
     }
@@ -155,7 +216,8 @@ namespace MotionMatching.Tests
     {
       BvhData data = StepClip(FrameTime);
 
-      var exception = Assert.Throws<InvalidDataException>(() => new FeatureExtractor(data, new[] { joint }, "Hips"));
+      var exception = Assert.Throws<InvalidDataException>(() =>
+        new FeatureExtractor(data, new[] { joint }, "Hips", Times(FrameTime)));
       StringAssert.Contains(joint, exception.Message);
     }
 
@@ -164,7 +226,8 @@ namespace MotionMatching.Tests
     {
       BvhData data = StepClip(FrameTime);
 
-      var exception = Assert.Throws<InvalidDataException>(() => new FeatureExtractor(data, Feet, "Pelvis"));
+      var exception = Assert.Throws<InvalidDataException>(() =>
+        new FeatureExtractor(data, Feet, "Pelvis", Times(FrameTime)));
       StringAssert.Contains("Pelvis", exception.Message);
     }
 
@@ -174,13 +237,9 @@ namespace MotionMatching.Tests
     [Test]
     public void Extract_NeutralWalk_TellsStandingFootFromFlying()
     {
-      Assume.That(File.Exists(FilePath), $"{FilePath} is not on this machine");
-      BvhData data = BvhParser.ParseBvh(File.ReadAllText(FilePath)).ToUnityInPlace();
-      var joints = new[] { "RightAnkle" };
-
-      var standing = new float[9];
-      var flying = new float[9];
-      var extractor = new FeatureExtractor(data, joints, "Hips");
+      FeatureExtractor extractor = NeutralWalk();
+      var standing = new float[21];
+      var flying = new float[21];
       extractor.Extract(968, standing);
       extractor.Extract(1008, flying);
 
@@ -189,18 +248,47 @@ namespace MotionMatching.Tests
       Assert.Greater(flying[5], 2f, "flying foot velocity z");
     }
 
+    // At frame 1008 the character walks straight, at frame 2000 it turns left.
+    [Test]
+    public void Extract_NeutralWalk_TellsStraightFromTurn()
+    {
+      FeatureExtractor extractor = NeutralWalk();
+      var straight = new float[21];
+      var turning = new float[21];
+      extractor.Extract(1008, straight);
+      extractor.Extract(2000, turning);
+
+      // The last trajectory point, 0.6 s ahead: position x z, facing x z.
+      Assert.Greater(straight[18], 0.5f, "straight: position z");
+      Assert.Greater(straight[20], 0.99f, "straight: still looks ahead");
+      Assert.Less(turning[19], -0.8f, "turning: looks left");
+    }
+
     // ---------- Helpers ----------
+
+    // One joint: 9 numbers, then 12 of the trajectory.
+    private static FeatureExtractor NeutralWalk()
+    {
+      Assume.That(File.Exists(FilePath), $"{FilePath} is not on this machine");
+      BvhData data = BvhParser.ParseBvh(File.ReadAllText(FilePath)).ToUnityInPlace();
+      return new FeatureExtractor(data, new[] { "RightAnkle" }, "Hips", new[] { 0.2f, 0.4f, 0.6f });
+    }
+
+    // One and two frames ahead.
+    private static float[] Times(float frameTime) => new[] { frameTime, 2f * frameTime };
 
     private static float[] Extract(BvhData data, string[] joints, int frame)
     {
       var features = new float[FeatureCount];
-      new FeatureExtractor(data, joints, "Hips").Extract(frame, features);
+      new FeatureExtractor(data, joints, "Hips", Times(data.FrameTime)).Extract(frame, features);
       return features;
     }
 
     private static BvhData StepClip(float frameTime) => Clip(frameTime,
       Frame(HipsBefore, LeftFoot, RightBefore),
-      Frame(HipsAfter, LeftFoot, RightAfter));
+      Frame(HipsAfter, LeftFoot, RightAfter),
+      Frame(HipsNext, Far, Far, TurnNext),
+      Frame(HipsLater, Far, Far, TurnLater));
 
     private static float[] Frame(float3 hips, float3 left, float3 right, float turn = 0f, float lean = 0f) => new[]
     {
