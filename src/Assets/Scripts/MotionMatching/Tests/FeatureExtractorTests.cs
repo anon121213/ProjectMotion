@@ -153,6 +153,23 @@ namespace MotionMatching.Tests
 
     // ---------- Writing to the span ----------
 
+    // The count is a formula and the numbers are written by Extract: a new feature must change both.
+    [TestCase(2, 2, 23)]
+    [TestCase(1, 2, 17)]
+    [TestCase(2, 1, 19)]
+    [TestCase(2, 0, 15)]
+    public void FeaturesCount_IsWhatExtractWrites(int joints, int times, int expected)
+    {
+      var extractor = new FeatureExtractor(StepClip(FrameTime), Feet[..joints], "Hips", Times(FrameTime)[..times]);
+      var features = new float[100];
+      Array.Fill(features, float.NaN);
+
+      extractor.Extract(1, features);
+
+      Assert.AreEqual(expected, Array.FindIndex(features, float.IsNaN), "numbers written by Extract");
+      Assert.AreEqual(expected, extractor.FeaturesCount, "FeaturesCount");
+    }
+
     [Test]
     public void Extract_CalledTwice_WritesFromTheStart()
     {
