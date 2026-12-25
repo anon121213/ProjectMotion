@@ -10,6 +10,7 @@ namespace MotionMatching.Tests
   {
     private const float Tolerance = 1e-4f;
     private const float DegreesTolerance = 0.01f;
+    private const float SpeedTolerance = 0.01f;
 
     // Shorter than the search interval, so one update only plays the clip.
     private const float DeltaTime = 0.05f;
@@ -139,29 +140,126 @@ namespace MotionMatching.Tests
       Assert.AreEqual(expectedFrame, matcher.Positions[0].y, Tolerance);
     }
 
+    // The pose is smoothed after a rewind, the speed is not, so here the speed tells the number of the frame.
     [Test]
     public void Update_AfterTheLastFrame_StartsAgain()
     {
-      MotionMatcher matcher = Matcher(Clip(0.01f, 20, HeightIsFrame), 3, 10);
+      MotionMatcher matcher = Matcher(Clip(0.01f, 20, SpeedIsFrame), 3, 10);
 
       matcher.Update(0.085f, NoStick, quaternion.identity);
-      Assert.AreEqual(3f, matcher.Positions[0].y, Tolerance, "the first frame again");
+      Assert.AreEqual(3f, matcher.DeltaPosition.z / 0.085f, SpeedTolerance, "the first frame again");
 
       matcher.Update(0.025f, NoStick, quaternion.identity);
-      Assert.AreEqual(5f, matcher.Positions[0].y, Tolerance, "and it plays on from there");
+      Assert.AreEqual(5f, matcher.DeltaPosition.z / 0.025f, SpeedTolerance, "and it plays on from there");
     }
 
     // Frames outside of the range are T-poses in the dataset.
     [Test]
     public void Update_NeverLeavesUsefulFrames()
     {
-      MotionMatcher matcher = Matcher(Clip(0.03f, 30, HeightIsFrame), 5, 20);
+      const float deltaTime = 1f / 60f;
+      MotionMatcher matcher = Matcher(Clip(0.01f, 30, SpeedIsFrame), 5, 20);
 
       for (int i = 0; i < 500; i++)
       {
-        matcher.Update(1f / 60f, new float2(0f, 1f), quaternion.identity);
-        Assert.That(matcher.Positions[0].y, Is.InRange(5f - Tolerance, 20f + Tolerance), $"update {i}");
+        matcher.Update(deltaTime, new float2(0f, 1f), quaternion.identity);
+        Assert.That(matcher.DeltaPosition.z / deltaTime, Is.InRange(5f - SpeedTolerance, 20f + SpeedTolerance), $"update {i}");
       }
+    }
+
+    // ---------- Smooth transitions ----------
+
+    // The clip goes from 2 m back to 1 m in one update, the screen must not.
+    [Test]
+    public void Update_ClipRewound_PoseStaysOnTheScreen()
+    {
+      MotionMatcher matcher = Matcher(Clip(0.01f, 10, LastFrameIsHigher), 3, 7);
+
+      matcher.Update(0.045f, NoStick, quaternion.identity);
+      Assert.AreEqual(2f, matcher.Positions[0].y, Tolerance, "the last frame");
+
+      matcher.Update(0.01f, NoStick, quaternion.identity);
+      Assert.AreEqual(2f, matcher.Positions[0].y, Tolerance, "the clip is at the start again");
+    }
+
+    // The difference is 1 m, and every 0.1 s it gets two times smaller: 0.5 ^ (time / 0.1).
+    [TestCase(0.01f, 1.93303f)]
+    [TestCase(0.02f, 1.87055f)]
+    [TestCase(0.036f, 1.77916f)]
+    public void Update_AfterRewind_DifferenceMelts(float deltaTime, float expectedHeight)
+    {
+      MotionMatcher matcher = JustRewound();
+
+      matcher.Update(deltaTime, NoStick, quaternion.identity);
+
+      Assert.AreEqual(expectedHeight, matcher.Positions[0].y, Tolerance);
+    }
+
+    [Test]
+    public void Update_AfterRewind_MeltsTheSameAtAnyFrameRate()
+    {
+      MotionMatcher slow = JustRewound();
+      MotionMatcher fast = JustRewound();
+
+      slow.Update(0.036f, NoStick, quaternion.identity);
+      for (int i = 0; i < 4; i++)
+        fast.Update(0.009f, NoStick, quaternion.identity);
+
+      Assert.AreEqual(slow.Positions[0].y, fast.Positions[0].y, Tolerance);
+    }
+
+    // Only the needle moves here: 30 degrees down in the last frame, straight in the others.
+    // The hips have nothing to smooth and must not take the difference of the needle.
+    [Test]
+    public void Update_AfterRewind_EveryJointHasItsOwnDifference()
+    {
+      MotionMatcher matcher = Matcher(TiltedClip(0.01f, 10, frame => frame < 7 ? 0f : 30f), 3, 7);
+
+      matcher.Update(0.045f, NoStick, quaternion.identity);
+      AssertEqual(new float3(0f, -0.1f, 0.173205f), matcher.Positions[1], "the needle in the last frame");
+
+      matcher.Update(0.01f, NoStick, quaternion.identity);
+      matcher.Update(0.02f, NoStick, quaternion.identity);
+
+      AssertEqual(float3.zero, matcher.Positions[0], "hips");
+      AssertEqual(new float3(0f, -0.087055f, 0.176674f), matcher.Positions[1], "needle");
+    }
+
+    // The clip is rewound for the second time while the first difference has not melted yet.
+    // The new one is measured from the screen, not from the clip: the screen says 2.9 m, the clip only 2 m.
+    [Test]
+    public void Update_RewoundTwice_PoseStaysOnTheScreen()
+    {
+      MotionMatcher matcher = Matcher(Clip(0.01f, 10, frame => new float4(0f, frame < 4 ? 1f : 2f, 0f, 0f)), 3, 4);
+
+      matcher.Update(0.015f, NoStick, quaternion.identity);
+      matcher.Update(0.01f, NoStick, quaternion.identity);
+      matcher.Update(0.015f, NoStick, quaternion.identity);
+      Assert.AreEqual(2.90125f, matcher.Positions[0].y, Tolerance, "2 m of the clip and what is left of 1 m");
+
+      matcher.Update(0.01f, NoStick, quaternion.identity);
+      Assert.AreEqual(2.90125f, matcher.Positions[0].y, Tolerance, "the clip is at the start for the second time");
+    }
+
+    // The same, but now it is the search that rewinds the clip: from the walk at 1 m to the run at 2 m.
+    [Test]
+    public void Update_SearchFindsAnotherPose_GoesToItSmoothly()
+    {
+      const float deltaTime = 0.012f;
+      MotionMatcher matcher = Matcher(Clip(0.1f, 60, LowWalkThenHighRun), 1, 55, 0.2f, 0.4f);
+      matcher.Update(deltaTime, new float2(0f, 3f), quaternion.identity);
+      float previous = matcher.Positions[0].y;
+      Assert.AreEqual(1f, previous, Tolerance, "it starts with the walk");
+
+      for (int i = 0; i < 200; i++)
+      {
+        matcher.Update(deltaTime, new float2(0f, 3f), quaternion.identity);
+        float height = matcher.Positions[0].y;
+        Assert.That(math.abs(height - previous), Is.LessThan(0.1f), $"update {i}");
+        previous = height;
+      }
+
+      Assert.AreEqual(2f, previous, 0.01f, "it ends with the run");
     }
 
     // ---------- Trajectories ----------
@@ -219,21 +317,24 @@ namespace MotionMatching.Tests
       for (int i = 0; i < 4; i++)
         matcher.Update(0.04f, new float2(0f, 2.4f), quaternion.identity);
 
-      Assert.AreEqual(11f, matcher.Positions[0].y, Tolerance);
+      // From frame 10 to frame 11 the clip moves 0.21 m in 0.1 s.
+      Assert.AreEqual(2.1f, matcher.DeltaPosition.z / 0.04f, SpeedTolerance);
     }
 
     // The first half of the clip is a walk, 1 m/s, the second half is a run, 3 m/s.
     // Nobody tells the matcher to run, it only gets the speed of the stick.
+    // The updates never land exactly between two frames, there the rounding decides which one is played.
     [TestCase(1f, 1f)]
     [TestCase(3f, 3f)]
     public void Update_StickSpeed_ChoosesWalkOrRun(float stickSpeed, float expectedSpeed)
     {
+      const float deltaTime = 0.03f;
       MotionMatcher matcher = Matcher(Clip(0.1f, 60, WalkThenRun), 1, 55, 0.2f, 0.4f);
 
       for (int i = 0; i < 20; i++)
-        matcher.Update(DeltaTime, new float2(0f, stickSpeed), quaternion.identity);
+        matcher.Update(deltaTime, new float2(0f, stickSpeed), quaternion.identity);
 
-      Assert.AreEqual(expectedSpeed, matcher.DeltaPosition.z / DeltaTime, 0.01f);
+      Assert.AreEqual(expectedSpeed, matcher.DeltaPosition.z / deltaTime, SpeedTolerance);
     }
 
     // ---------- Real file ----------
@@ -264,14 +365,58 @@ namespace MotionMatching.Tests
       Assert.That(math.abs(missed), Is.LessThan(30f), "degrees between the look and the stick");
     }
 
+    // The stick is thrown from side to side. The clips behind the pose are up to 10 cm apart,
+    // but on the screen the joints move less than 3 cm on average in one update.
+    [Test]
+    public void Update_NeutralWalk_SharpStick_PoseDoesNotSnap()
+    {
+      var matcher = new MotionMatcher(NeutralWalkClip(), NeutralFirstFrame, NeutralLastFrame,
+        new[] { 0.2f, 0.4f, 0.6f }, new[] { "LeftAnkle", "RightAnkle" }, "Hips");
+      float3[] previous = null;
+      quaternion heading = quaternion.identity;
+
+      foreach (float degrees in new[] { 0f, 90f, 180f, 270f, 0f, 45f, 0f, 180f, 90f, 0f })
+      {
+        float2 stick = math.mul(Heading(degrees), new float3(0f, 0f, 0.7f)).xz;
+        for (int i = 0; i < 240; i++)
+        {
+          matcher.Update(1f / 60f, stick, heading);
+          heading = math.mul(heading, matcher.DeltaRotation);
+
+          if (previous != null)
+            Assert.That(AverageDistance(previous, matcher.Positions), Is.LessThan(0.03f), $"stick {degrees}, update {i}");
+          previous = matcher.Positions.ToArray();
+        }
+      }
+    }
+
     // ---------- Helpers ----------
+
+    // The last useful frame is 1 m higher than the others. After two updates the clip is at the start again:
+    // the clip says 1 m, the screen says 2 m, and the next search is 0.045 s away.
+    private static MotionMatcher JustRewound()
+    {
+      MotionMatcher matcher = Matcher(Clip(0.01f, 10, LastFrameIsHigher), 3, 7);
+      matcher.Update(0.045f, NoStick, quaternion.identity);
+      matcher.Update(0.01f, NoStick, quaternion.identity);
+      return matcher;
+    }
+
+    private static float4 LastFrameIsHigher(int frame) => new float4(0f, frame < 7 ? 1f : 2f, 0f, 0f);
 
     private static float4 WalkForward(int frame) => new float4(0f, 1f, frame * 0.1f, 0f);
 
     private static float4 HeightIsFrame(int frame) => new float4(0f, frame, 0f, 0f);
 
+    // The step to a frame is as many centimeters as its number. With 0.01 s per frame it is as many m/s.
+    private static float4 SpeedIsFrame(int frame) => new float4(0f, 1f, 0.01f * frame * (frame + 1) / 2f, 0f);
+
     private static float4 WalkThenRun(int frame) =>
       new float4(0f, 1f, frame < 30 ? frame * 0.1f : 3f + (frame - 30) * 0.3f, 0f);
+
+    // The clip itself has no jumps: the hips rise 10 cm per frame before the run.
+    private static float4 LowWalkThenHighRun(int frame) =>
+      WalkThenRun(frame) + new float4(0f, math.saturate((frame - 19) * 0.1f), 0f, 0f);
 
     // Two joints: the hips and a bone 0.2 m in front of them, like the needle of a compass.
     // For every frame the function returns x, y, z of the hips and their turn to the right in degrees.
@@ -295,6 +440,23 @@ namespace MotionMatching.Tests
         frameCount, frameTime, motion);
     }
 
+    // The hips stay at zero and only tilt, so the needle moves and the hips do not.
+    private static BvhData TiltedClip(float frameTime, int frameCount, Func<int, float> degreesDown)
+    {
+      var motion = new float[frameCount];
+      for (int frame = 0; frame < frameCount; frame++)
+        motion[frame] = degreesDown(frame);
+
+      return new BvhData(
+        new[] { "Hips", "Needle" },
+        new[] { -1, 0 },
+        new[] { float3.zero, new float3(0f, 0f, 0.2f) },
+        new[] { 0, 1 },
+        new[] { 1, 0 },
+        new[] { BvhChannel.XRotation },
+        frameCount, frameTime, motion);
+    }
+
     private static MotionMatcher Matcher(BvhData clip, int firstFrame, int lastFrame, params float[] trajectoryTimes) =>
       new MotionMatcher(clip, firstFrame, lastFrame, trajectoryTimes, Array.Empty<string>(), "Hips");
 
@@ -304,6 +466,14 @@ namespace MotionMatching.Tests
     {
       float3 forward = math.mul(rotation, new float3(0f, 0f, 1f));
       return math.degrees(math.atan2(forward.x, forward.z));
+    }
+
+    private static float AverageDistance(float3[] a, ReadOnlySpan<float3> b)
+    {
+      float sum = 0f;
+      for (int i = 0; i < a.Length; i++)
+        sum += math.distance(a[i], b[i]);
+      return sum / a.Length;
     }
 
     private static void AssertEqual(float3 expected, float3 actual, string message)

@@ -9,31 +9,34 @@ namespace MotionMatching
 {
   public sealed class MotionMatcher
   {
+    private const float SearchInterval = 0.1f;
+    private const float OffsetHalfLife = 0.1f;
+    
     private readonly int _firstFrame;
     private readonly int _lastFrame;
     private readonly float[] _trajectoryTimes;
-    private readonly string[] _jointNames;
-    private readonly string _hipsName;
 
     private readonly BvhData _bvhData;
     private readonly float3[] _localPositions;
     
-    private float3[] _positions;
-    private float3[] _previousPositions;
-    private quaternion[] _rotations;
-    private quaternion[] _previousRotations;
-    private float[] _trajectory;
-    private float[] _features;
-    private float[] _query;
+    private readonly float3[] _positions;
+    private readonly float3[] _previousPositions;
+    private readonly float3[] _differences;
+    private readonly quaternion[] _rotations;
+    private readonly quaternion[] _previousRotations;
+    private readonly float[] _trajectory;
+    private readonly float[] _features;
+    private readonly float[] _query;
     
-    private FeatureExtractor _extractor;
-    private FeatureDatabase _featureDatabase;
+    private readonly FeatureExtractor _extractor;
+    private readonly FeatureDatabase _featureDatabase;
     
     private readonly int _hipsIndex;
     private float _currentBuildTime;
     private float _time;
     private int _currentFrame;
-    
+
+    private bool _clipRewound;
     
     public float3 DeltaPosition { get; private set; }
     public quaternion DeltaRotation { get; private set; }
@@ -48,23 +51,22 @@ namespace MotionMatching
       _firstFrame = firstFrame;
       _lastFrame = lastFrame;
       _trajectoryTimes = trajectoryTimes;
-      _jointNames = jointNames;
-      _hipsName = hipsName;
 
       _positions = new float3[_bvhData.Parents.Length];
       _previousPositions = new float3[_bvhData.Parents.Length];
       _rotations = new quaternion[_bvhData.Parents.Length];
       _previousRotations = new quaternion[_bvhData.Parents.Length];
       _localPositions = new float3[_bvhData.Parents.Length];
+      _differences = new float3[_bvhData.Parents.Length];
       _trajectory = new float[_trajectoryTimes.Length * FeatureExtractor.FeaturesPerTrajectory];
       
-      _extractor = new FeatureExtractor(_bvhData, _jointNames, _hipsName, _trajectoryTimes);
+      _extractor = new FeatureExtractor(_bvhData, jointNames, hipsName, _trajectoryTimes);
       _featureDatabase = new FeatureDatabase(_extractor, _firstFrame, _lastFrame);
       
       _features = new float[_extractor.FeaturesCount];
       _query = new float[_extractor.FeaturesCount];
       
-      _hipsIndex = Array.IndexOf(_bvhData.Names, _hipsName);
+      _hipsIndex = Array.IndexOf(_bvhData.Names, hipsName);
     }
 
     public void Update(float deltaTime, float2 velocity, quaternion heading)
@@ -78,6 +80,7 @@ namespace MotionMatching
       {
         _currentFrame = _firstFrame;
         _time = 0;
+        _clipRewound = true;
       }
 
       ForwardKinematics.ComputePose(_bvhData, _currentFrame, _positions, _rotations);
@@ -87,9 +90,22 @@ namespace MotionMatching
       var hips = _positions[_hipsIndex];
       hips.y = 0;
       var clipHeading = CharacterSpace.GetHeading(_rotations[_hipsIndex]);
+
+      var keep = math.pow(0.5f, deltaTime / OffsetHalfLife);
       
-      for (var i = 0; i < _positions.Length; i++) 
-        _localPositions[i] = CharacterSpace.GetLocalPosition(_positions[i], hips, clipHeading);
+      for (var i = 0; i < _positions.Length; i++)
+      {
+        var clip = CharacterSpace.GetLocalPosition(_positions[i], hips, clipHeading);
+
+        if (_clipRewound)
+          _differences[i] = _localPositions[i] - clip;
+        else
+          _differences[i] *= keep;
+        
+        _localPositions[i] = clip + _differences[i];
+      }
+      
+      _clipRewound = false;
       
       var start = _extractor.HipsVelocityStart;
       var localVelocity = new float3(_features[start], 0, _features[start + 2]);
@@ -109,11 +125,12 @@ namespace MotionMatching
       
       _currentBuildTime += deltaTime;
 
-      if (_currentBuildTime >= 0.1f)
+      if (_currentBuildTime >= SearchInterval)
       {
         MotionSearch.BuildQuery(_featureDatabase, _currentFrame - _firstFrame, _extractor.TrajectoryStart, _trajectory, _query);
         var best = MotionSearch.FindBest(_featureDatabase, _query);
         _time = best * _bvhData.FrameTime;
+        _clipRewound = true;
         _currentBuildTime = 0;
       }
     }
