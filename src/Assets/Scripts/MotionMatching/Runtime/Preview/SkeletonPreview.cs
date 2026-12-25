@@ -146,14 +146,13 @@ namespace MotionMatching.Preview
     
     private void DrawTrajectory(Span<float> trajectory, Color color)
     {
-      float3 lastPosition = _positions[_hipsIndex];
+      float3 lastPosition = _rootPosition;
       lastPosition.y = 0;
       for (int i = 0; i < _trajectoryTimes.Length; i++)
       {
         var start = i * FeatureExtractor.FeaturesPerTrajectory;
-        var heading = CharacterSpace.GetHeading(_rotations[_hipsIndex]);
         var point = new float3(trajectory[start], 0, trajectory[start + 1]);
-        var worldPoint = CharacterSpace.GetWorldPosition(point, _positions[_hipsIndex], heading);
+        var worldPoint = CharacterSpace.GetWorldPosition(point, _rootPosition, _rootHeading);
         worldPoint.y = 0;
         Debug.DrawLine(lastPosition, worldPoint, color);
         lastPosition = worldPoint;
