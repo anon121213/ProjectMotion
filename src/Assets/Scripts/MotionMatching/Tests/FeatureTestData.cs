@@ -42,12 +42,19 @@ namespace MotionMatching.Tests
     }
 
     // Useful frames from Frame_Cuts.csv, without the T-poses. Row 681 is frame 1008.
-    public static FeatureDatabase NeutralWalk()
+    public const int NeutralFirstFrame = 327;
+    public const int NeutralLastFrame = 7445;
+
+    public static BvhData NeutralWalkClip()
     {
       Assume.That(File.Exists(FilePath), $"{FilePath} is not on this machine");
-      BvhData data = BvhParser.ParseBvh(File.ReadAllText(FilePath)).ToUnityInPlace();
-      var extractor = new FeatureExtractor(data, new[] { "LeftAnkle", "RightAnkle" }, "Hips", new[] { 0.2f, 0.4f, 0.6f });
-      return new FeatureDatabase(extractor, 327, 7445);
+      return BvhParser.ParseBvh(File.ReadAllText(FilePath)).ToUnityInPlace();
+    }
+
+    public static FeatureDatabase NeutralWalk()
+    {
+      var extractor = new FeatureExtractor(NeutralWalkClip(), new[] { "LeftAnkle", "RightAnkle" }, "Hips", new[] { 0.2f, 0.4f, 0.6f });
+      return new FeatureDatabase(extractor, NeutralFirstFrame, NeutralLastFrame);
     }
   }
 }
