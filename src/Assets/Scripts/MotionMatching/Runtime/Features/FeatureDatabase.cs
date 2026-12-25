@@ -29,6 +29,24 @@ namespace MotionMatching.Features
       Normalize();
     }
 
+    public FeatureDatabase(FeatureExtractor[] extractors, MotionClips clips)
+    {
+      _features = new float[extractors[0].FeaturesCount * clips.RowCount];
+      _means = new float[extractors[0].FeaturesCount];
+      _deviations = new float[extractors[0].FeaturesCount];
+      _featuresCount = extractors[0].FeaturesCount;
+      RowCount = _features.Length / _featuresCount;
+
+      for (var row = 0; row < clips.RowCount; row++)
+      {
+        var clipData = clips.GetClipData(row);
+        var extractor = extractors[clipData.Clip];
+        extractor.Extract(clipData.Frame, _features.AsSpan(row * extractor.FeaturesCount, extractor.FeaturesCount));
+      }
+
+      Normalize();
+    }
+    
     private void Normalize()
     {
       for (var feature = 0; feature < _featuresCount; feature++)

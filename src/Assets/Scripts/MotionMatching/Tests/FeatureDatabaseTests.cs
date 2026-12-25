@@ -1,4 +1,5 @@
 using System;
+using MotionMatching.Bvh;
 using MotionMatching.Features;
 using NUnit.Framework;
 using Unity.Mathematics;
@@ -114,6 +115,40 @@ namespace MotionMatching.Tests
       Assert.AreEqual(0f, database.NormalizeValue(0, 5f));
     }
 
+    // ---------- Several clips ----------
+
+    // The walk has speeds 1, 2 in frames 2, 3. The run has speeds 3, 6, 8 in frames 3, 4, 5.
+    // The other frames are not useful, they have very different speeds and must not get into the database.
+    [Test]
+    public void SeveralClips_RowsGoOneClipAfterAnother()
+    {
+      FeatureDatabase database = SlowThenFast();
+
+      Assert.AreEqual(5, database.RowCount);
+      Assert.AreEqual(-1.150447f, database.GetRow(0)[2], Tolerance, "clip 0, frame 2");
+      Assert.AreEqual(-0.766965f, database.GetRow(1)[2], Tolerance, "clip 0, frame 3");
+      Assert.AreEqual(-0.383482f, database.GetRow(2)[2], Tolerance, "clip 1, frame 3");
+      Assert.AreEqual(0.766965f, database.GetRow(3)[2], Tolerance, "clip 1, frame 4");
+      Assert.AreEqual(1.533930f, database.GetRow(4)[2], Tolerance, "clip 1, frame 5");
+    }
+
+    // Speeds 1, 2, 3, 6, 8 of both clips together: mean 4, deviation 2.607681.
+    [TestCase(4f, 0f)]
+    [TestCase(1f, -1.150447f)]
+    [TestCase(8f, 1.533930f)]
+    public void SeveralClips_ShareOneMeanAndDeviation(float value, float expected)
+    {
+      Assert.AreEqual(expected, SlowThenFast().NormalizeValue(2, value), Tolerance);
+    }
+
+    // Every clip has frames 0 to 2, so frame 3 of the second clip does not exist.
+    [Test]
+    public void SeveralClips_FrameOutOfSecondClip_Throws()
+    {
+      Assert.Throws<ArgumentOutOfRangeException>(() =>
+        Database(new MotionClip(HipsClip(Step(1f), Step(2f)), 1, 2), new MotionClip(HipsClip(Step(1f), Step(2f)), 1, 3)));
+    }
+
     // ---------- Bad input ----------
 
     // The clip has frames 0 to 3. Frame 0 has no velocity, frame 4 does not exist.
@@ -160,7 +195,41 @@ namespace MotionMatching.Tests
       }
     }
 
+    // The walk takes rows 0..7118, the run takes rows 7119..10989.
+    [Test]
+    public void NeutralWalkAndRun_EveryRowIsFromItsOwnFile()
+    {
+      BvhData walk = NeutralWalkClip();
+      BvhData run = NeutralRunClip();
+      FeatureExtractor[] extractors = { FeetExtractor(walk), FeetExtractor(run) };
+      var database = new FeatureDatabase(extractors, new MotionClips(new[]
+      {
+        new MotionClip(walk, NeutralFirstFrame, NeutralLastFrame),
+        new MotionClip(run, NeutralRunFirstFrame, NeutralRunLastFrame)
+      }));
+
+      Assert.AreEqual(10990, database.RowCount);
+      AssertRowIsFrame(database, 0, extractors[0], 327);
+      AssertRowIsFrame(database, 7118, extractors[0], 7445);
+      AssertRowIsFrame(database, 7119, extractors[1], 357);
+      AssertRowIsFrame(database, 8000, extractors[1], 1238);
+      AssertRowIsFrame(database, 10989, extractors[1], 4227);
+    }
+
     // ---------- Helpers ----------
+
+    private static FeatureDatabase SlowThenFast() => Database(
+      new MotionClip(HipsClip(Step(50f), Step(1f), Step(2f), Step(-70f)), 2, 3),
+      new MotionClip(HipsClip(Step(90f), Step(-90f), Step(3f), Step(6f), Step(8f), Step(70f)), 3, 5));
+
+    private static void AssertRowIsFrame(FeatureDatabase database, int row, FeatureExtractor extractor, int frame)
+    {
+      var features = new float[extractor.FeaturesCount];
+      extractor.Extract(frame, features);
+
+      for (int i = 0; i < features.Length; i++)
+        Assert.AreEqual(database.NormalizeValue(i, features[i]), database.GetRow(row)[i], Tolerance, $"row {row}, feature {i}");
+    }
 
     private static void AssertRow(float[] expected, ReadOnlySpan<float> actual)
     {
