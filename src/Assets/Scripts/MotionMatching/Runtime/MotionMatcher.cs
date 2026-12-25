@@ -21,9 +21,10 @@ namespace MotionMatching
     
     private readonly float3[] _positions;
     private readonly float3[] _previousPositions;
-    private readonly float3[] _differences;
+    private readonly quaternion[] _differences;
     private readonly quaternion[] _rotations;
     private readonly quaternion[] _previousRotations;
+    private readonly quaternion[] _screenRotations;
     private readonly float[] _trajectory;
     private readonly float[] _features;
     private readonly float[] _query;
@@ -35,7 +36,9 @@ namespace MotionMatching
     private float _currentBuildTime;
     private float _time;
     private int _currentFrame;
-
+    private float _screenHeight;
+    private float _heightDifference;
+    
     private bool _clipRewound;
     
     public float3 DeltaPosition { get; private set; }
@@ -57,7 +60,8 @@ namespace MotionMatching
       _rotations = new quaternion[_bvhData.Parents.Length];
       _previousRotations = new quaternion[_bvhData.Parents.Length];
       _localPositions = new float3[_bvhData.Parents.Length];
-      _differences = new float3[_bvhData.Parents.Length];
+      _differences = new quaternion[_bvhData.Parents.Length];
+      _screenRotations = new quaternion[_bvhData.Parents.Length];
       _trajectory = new float[_trajectoryTimes.Length * FeatureExtractor.FeaturesPerTrajectory];
       
       _extractor = new FeatureExtractor(_bvhData, jointNames, hipsName, _trajectoryTimes);
@@ -65,6 +69,12 @@ namespace MotionMatching
       
       _features = new float[_extractor.FeaturesCount];
       _query = new float[_extractor.FeaturesCount];
+
+      for (var i = 0; i < _differences.Length; i++) 
+        _differences[i] = quaternion.identity;
+      
+      for (var i = 0; i < _screenRotations.Length; i++)
+        _screenRotations[i] = quaternion.identity;
       
       _hipsIndex = Array.IndexOf(_bvhData.Names, hipsName);
     }
@@ -83,29 +93,43 @@ namespace MotionMatching
         _clipRewound = true;
       }
 
-      ForwardKinematics.ComputePose(_bvhData, _currentFrame, _positions, _rotations);
+      ForwardKinematics.ReadLocalPose(_bvhData, _currentFrame, _positions, _rotations);
+      
+      var clipHeading = CharacterSpace.GetHeading(_rotations[_hipsIndex]);
+      _rotations[_hipsIndex] = math.mul(math.inverse(clipHeading), _rotations[_hipsIndex]);
+      _positions[_hipsIndex].x = 0;
+      _positions[_hipsIndex].z = 0;
+      
+      var keep = math.pow(0.5f, deltaTime / OffsetHalfLife);
+      
+      for (var i = 0; i < _rotations.Length; i++)
+      {
+        var clip = _rotations[i];
+        if (_clipRewound)
+          _differences[i] = math.mul(_screenRotations[i], math.inverse(clip));
+        else
+          _differences[i] = math.slerp(quaternion.identity, _differences[i], keep);
+
+        _screenRotations[i] = math.mul(_differences[i], clip);
+        _rotations[i] = _screenRotations[i];
+      }
+      
+      if (_clipRewound)
+        _heightDifference = _screenHeight - _positions[_hipsIndex].y;
+      else
+        _heightDifference *= keep;
+      
+      _positions[_hipsIndex].y += _heightDifference;
+      _screenHeight = _positions[_hipsIndex].y;
+      _clipRewound = false;
+
+      ForwardKinematics.LocalToWorld(_bvhData.Parents, _positions, _rotations);
+      
       ForwardKinematics.ComputePose(_bvhData, _currentFrame - 1, _previousPositions, _previousRotations);
       _extractor.Extract(_currentFrame, _features);
 
-      var hips = _positions[_hipsIndex];
-      hips.y = 0;
-      var clipHeading = CharacterSpace.GetHeading(_rotations[_hipsIndex]);
-
-      var keep = math.pow(0.5f, deltaTime / OffsetHalfLife);
-      
-      for (var i = 0; i < _positions.Length; i++)
-      {
-        var clip = CharacterSpace.GetLocalPosition(_positions[i], hips, clipHeading);
-
-        if (_clipRewound)
-          _differences[i] = _localPositions[i] - clip;
-        else
-          _differences[i] *= keep;
-        
-        _localPositions[i] = clip + _differences[i];
-      }
-      
-      _clipRewound = false;
+      for (var i = 0; i < _positions.Length; i++) 
+        _localPositions[i] = _positions[i];
       
       var start = _extractor.HipsVelocityStart;
       var localVelocity = new float3(_features[start], 0, _features[start + 2]);

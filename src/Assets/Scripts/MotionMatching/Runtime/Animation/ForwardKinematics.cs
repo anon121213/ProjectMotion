@@ -7,17 +7,22 @@ namespace MotionMatching.Animation
   {
     public static void ComputePose(in BvhData data, int frame, float3[] positions, quaternion[] rotations)
     {
+      ReadLocalPose(data, frame, positions, rotations);
+      LocalToWorld(data.Parents, positions, rotations);
+    }
+
+    public static void ReadLocalPose(in BvhData data, int frame, float3[] positions, quaternion[] rotations)
+    {
       int motionStartIndex = frame * data.ChannelTypes.Length;
       for (int joint = 0; joint < data.Parents.Length; joint++)
       {
-        int parent = data.Parents[joint];
         float3 position = data.Offsets[joint];
         quaternion rotation = GetLocalRotation(data, frame, joint);
 
         for (int channel = 0; channel < data.ChannelCount[joint]; channel++)
         {
           int channelIndex = data.ChannelStart[joint] + channel;
-          
+
           switch (data.ChannelTypes[channelIndex])
           {
             case BvhChannel.XPosition:
@@ -34,6 +39,19 @@ namespace MotionMatching.Animation
           }
         }
 
+        positions[joint] = position;
+        rotations[joint] = rotation;
+      }
+    }
+
+    public static void LocalToWorld(int[] parents, float3[] positions, quaternion[] rotations)
+    {
+      for (int joint = 0; joint < parents.Length; joint++)
+      {
+        int parent = parents[joint];
+        float3 position = positions[joint];
+        quaternion rotation = rotations[joint];
+        
         if (parent >= 0)
         {
           position = positions[parent] + math.mul(rotations[parent], position);
@@ -41,7 +59,7 @@ namespace MotionMatching.Animation
         }
 
         positions[joint] = position;
-        rotations[joint] = rotation; 
+        rotations[joint] = rotation;
       }
     }
 
@@ -49,11 +67,11 @@ namespace MotionMatching.Animation
     {
       int motionStartIndex = frame * data.ChannelTypes.Length;
       quaternion rotation = quaternion.identity;
-      
+
       for (int channel = 0; channel < data.ChannelCount[joint]; channel++)
       {
         int channelIndex = data.ChannelStart[joint] + channel;
-        
+
         switch (data.ChannelTypes[channelIndex])
         {
           case BvhChannel.XRotation:
@@ -69,7 +87,7 @@ namespace MotionMatching.Animation
             break;
         }
       }
-      
+
       return rotation;
     }
   }

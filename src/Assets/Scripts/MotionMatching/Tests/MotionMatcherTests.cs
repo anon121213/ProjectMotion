@@ -17,6 +17,11 @@ namespace MotionMatching.Tests
 
     private static readonly float2 NoStick = float2.zero;
 
+    // Joints of RotatedClip.
+    private const int Hips = 0;
+    private const int Front = 1;
+    private const int Right = 2;
+
     // ---------- Pose ----------
 
     // The actor stands somewhere in the room and looks to the right. The pose must not know about it,
@@ -32,6 +37,22 @@ namespace MotionMatching.Tests
 
       AssertEqual(new float3(0f, 1f, 0f), matcher.Positions[0], "hips");
       AssertEqual(new float3(0f, 1f, 0.2f), matcher.Positions[1], "the bone in front of the hips");
+    }
+
+    // The actor leans 30 degrees forward and crosses the room in different directions.
+    // Taken off the place, it is always the same lean, it never turns to the side or backward.
+    [TestCase(0f)]
+    [TestCase(90f)]
+    [TestCase(180f)]
+    [TestCase(-90f)]
+    public void Positions_KeepTheLeanOfTheActor(float actorDegrees)
+    {
+      MotionMatcher matcher = Matcher(RotatedClip(0.1f, 4, _ => new float3(30f, actorDegrees, 0f)), 1, 3);
+
+      matcher.Update(DeltaTime, NoStick, quaternion.identity);
+
+      AssertEqual(new float3(0f, -0.1f, 0.173205f), matcher.Positions[Front], "front");
+      AssertEqual(new float3(0.2f, 0f, 0f), matcher.Positions[Right], "right");
     }
 
     // ---------- Movement ----------
@@ -208,21 +229,66 @@ namespace MotionMatching.Tests
       Assert.AreEqual(slow.Positions[0].y, fast.Positions[0].y, Tolerance);
     }
 
-    // Only the needle moves here: 30 degrees down in the last frame, straight in the others.
-    // The hips have nothing to smooth and must not take the difference of the needle.
+    // The hips lean 30 degrees forward in the last frame and stand straight in the others.
+    // 0.02 s after the rewind 87% of the lean is left, 26.1 degrees. The other two joints have nothing to smooth.
     [Test]
     public void Update_AfterRewind_EveryJointHasItsOwnDifference()
     {
-      MotionMatcher matcher = Matcher(TiltedClip(0.01f, 10, frame => frame < 7 ? 0f : 30f), 3, 7);
+      MotionMatcher matcher = Matcher(RotatedClip(0.01f, 10, frame => new float3(frame < 7 ? 0f : 30f, 0f, 0f)), 3, 7);
 
       matcher.Update(0.045f, NoStick, quaternion.identity);
-      AssertEqual(new float3(0f, -0.1f, 0.173205f), matcher.Positions[1], "the needle in the last frame");
+      AssertEqual(new float3(0f, -0.1f, 0.173205f), matcher.Positions[Front], "front in the last frame");
 
       matcher.Update(0.01f, NoStick, quaternion.identity);
       matcher.Update(0.02f, NoStick, quaternion.identity);
 
-      AssertEqual(float3.zero, matcher.Positions[0], "hips");
-      AssertEqual(new float3(0f, -0.087055f, 0.176674f), matcher.Positions[1], "needle");
+      AssertEqual(float3.zero, matcher.Positions[Hips], "hips");
+      AssertEqual(new float3(0f, -0.088040f, 0.179580f), matcher.Positions[Front], "front");
+      AssertEqual(new float3(0.2f, 0f, 0f), matcher.Positions[Right], "right");
+    }
+
+    // The screen leans to the side, the clip leans forward. Around different axes the order of the rotations matters.
+    [Test]
+    public void Update_ClipRewoundToAnotherLean_PoseStaysOnTheScreen()
+    {
+      MotionMatcher matcher = Matcher(RotatedClip(0.01f, 10, frame => frame < 7 ? new float3(40f, 0f, 0f) : new float3(0f, 0f, 30f)), 3, 7);
+
+      matcher.Update(0.045f, NoStick, quaternion.identity);
+      float3[] lastFrame = matcher.Positions.ToArray();
+      AssertEqual(new float3(0.173205f, 0.1f, 0f), lastFrame[Right], "right in the last frame");
+
+      matcher.Update(0.01f, NoStick, quaternion.identity);
+
+      AssertEqual(lastFrame[Front], matcher.Positions[Front], "front");
+      AssertEqual(lastFrame[Right], matcher.Positions[Right], "right");
+    }
+
+    // The joints go around the hips, they do not cut the corner, so the bones never get shorter.
+    [Test]
+    public void Update_AfterRewind_BonesKeepTheirLength()
+    {
+      MotionMatcher matcher = Matcher(RotatedClip(0.01f, 10, frame => new float3(frame < 7 ? -60f : 60f, 0f, 0f)), 3, 7);
+
+      for (int i = 0; i < 60; i++)
+      {
+        matcher.Update(0.012f, NoStick, quaternion.identity);
+        Assert.AreEqual(0.2f, math.distance(matcher.Positions[Hips], matcher.Positions[Front]), Tolerance, $"update {i}");
+      }
+    }
+
+    // The actor walks away from the camera in the last frame and to the camera in the others.
+    // It is the same pose, so there is nothing to smooth and the character must not spin.
+    [Test]
+    public void Update_ClipRewoundToAnotherDirection_CharacterDoesNotSpin()
+    {
+      MotionMatcher matcher = Matcher(RotatedClip(0.01f, 10, frame => new float3(0f, frame < 7 ? 180f : 0f, 0f)), 3, 7);
+
+      matcher.Update(0.045f, NoStick, quaternion.identity);
+      for (int i = 0; i < 4; i++)
+      {
+        matcher.Update(0.01f, NoStick, quaternion.identity);
+        AssertEqual(new float3(0f, 0f, 0.2f), matcher.Positions[Front], $"front, update {i}");
+      }
     }
 
     // The clip is rewound for the second time while the first difference has not melted yet.
@@ -440,20 +506,27 @@ namespace MotionMatching.Tests
         frameCount, frameTime, motion);
     }
 
-    // The hips stay at zero and only tilt, so the needle moves and the hips do not.
-    private static BvhData TiltedClip(float frameTime, int frameCount, Func<int, float> degreesDown)
+    // Three joints: the hips at zero, a bone 0.2 m in front of them and a bone 0.2 m to the right.
+    // For every frame the function returns the rotation of the hips in degrees:
+    // x is the lean forward, y is the direction in the room, z lifts the right side.
+    private static BvhData RotatedClip(float frameTime, int frameCount, Func<int, float3> hipsDegrees)
     {
-      var motion = new float[frameCount];
+      var motion = new float[frameCount * 3];
       for (int frame = 0; frame < frameCount; frame++)
-        motion[frame] = degreesDown(frame);
+      {
+        float3 degrees = hipsDegrees(frame);
+        motion[frame * 3] = degrees.y;
+        motion[frame * 3 + 1] = degrees.x;
+        motion[frame * 3 + 2] = degrees.z;
+      }
 
       return new BvhData(
-        new[] { "Hips", "Needle" },
-        new[] { -1, 0 },
-        new[] { float3.zero, new float3(0f, 0f, 0.2f) },
-        new[] { 0, 1 },
-        new[] { 1, 0 },
-        new[] { BvhChannel.XRotation },
+        new[] { "Hips", "Front", "Right" },
+        new[] { -1, 0, 0 },
+        new[] { float3.zero, new float3(0f, 0f, 0.2f), new float3(0.2f, 0f, 0f) },
+        new[] { 0, 3, 3 },
+        new[] { 3, 0, 0 },
+        new[] { BvhChannel.YRotation, BvhChannel.XRotation, BvhChannel.ZRotation },
         frameCount, frameTime, motion);
     }
 
