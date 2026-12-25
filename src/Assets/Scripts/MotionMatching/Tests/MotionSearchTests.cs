@@ -83,6 +83,41 @@ namespace MotionMatching.Tests
       Assert.Throws<ArgumentException>(() => MotionSearch.FindBest(database, new float[2]));
     }
 
+    // ---------- What played recently ----------
+
+    // It is 14.4 s now, the last half a second does not count, so the border is 13.9 s.
+    // The query is row 1. If row 1 played after the border, the next best is row 0.
+    [TestCase(14.1f, 0)]
+    [TestCase(12f, 1)]
+    [TestCase(float.MinValue, 1)]
+    public void FindBest_RowPlayedRecently_TakesTheNextBest(float playedAt, int expected)
+    {
+      FeatureDatabase database = Database(1, 3, Step(1f), Step(2f), Step(6f));
+      float[] history = { float.MinValue, playedAt, float.MinValue };
+
+      Assert.AreEqual(expected, MotionSearch.FindBest(database, database.GetRow(1), history, 13.9f));
+    }
+
+    // Every row has its own time: the neighbours played just now, row 1 did not.
+    [Test]
+    public void FindBest_OtherRowsPlayedRecently_StillTakesTheBest()
+    {
+      FeatureDatabase database = Database(1, 3, Step(1f), Step(2f), Step(6f));
+      float[] history = { 14.3f, 12f, 14.4f };
+
+      Assert.AreEqual(1, MotionSearch.FindBest(database, database.GetRow(1), history, 13.9f));
+    }
+
+    // A very short clip: everything has just played, there is nothing to choose from.
+    [Test]
+    public void FindBest_EverythingPlayedRecently_FindsNothing()
+    {
+      FeatureDatabase database = Database(1, 3, Step(1f), Step(2f), Step(6f));
+      float[] history = { 14.2f, 14.3f, 14.4f };
+
+      Assert.AreEqual(-1, MotionSearch.FindBest(database, database.GetRow(1), history, 13.9f));
+    }
+
     // ---------- Query ----------
 
     // Feature 0 plays the legs, features 1 and 2 play the trajectory.

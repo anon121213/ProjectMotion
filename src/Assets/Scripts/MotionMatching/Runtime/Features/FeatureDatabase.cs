@@ -10,33 +10,34 @@ namespace MotionMatching.Features
     private readonly float[] _features;
     private readonly float[] _means;
     private readonly float[] _deviations;
+    private readonly float[] _weights;
 
     private readonly int _featuresCount;
-
+    
     public int RowCount { get; }
 
-    public FeatureDatabase(FeatureExtractor extractor, int firstFrame, int lastFrame)
+    public FeatureDatabase(FeatureExtractor extractor, int firstFrame, int lastFrame, float trajectoryWeight = 1f)
+      : this(new[] { extractor }, new MotionClips(new[] { new MotionClip(default, firstFrame, lastFrame) }), trajectoryWeight)
     {
-      _features = new float[extractor.FeaturesCount * (lastFrame - firstFrame + 1)];
-      _means = new float[extractor.FeaturesCount];
-      _deviations = new float[extractor.FeaturesCount];
-      _featuresCount = extractor.FeaturesCount;
-      RowCount = _features.Length / _featuresCount;
-
-      for (var frame = firstFrame; frame < lastFrame + 1; frame++)
-        extractor.Extract(frame, _features.AsSpan((frame - firstFrame) * extractor.FeaturesCount, extractor.FeaturesCount));
-
-      Normalize();
     }
 
-    public FeatureDatabase(FeatureExtractor[] extractors, MotionClips clips)
+    public FeatureDatabase(FeatureExtractor[] extractors, MotionClips clips, float trajectoryWeight = 1f)
     {
       _features = new float[extractors[0].FeaturesCount * clips.RowCount];
       _means = new float[extractors[0].FeaturesCount];
       _deviations = new float[extractors[0].FeaturesCount];
       _featuresCount = extractors[0].FeaturesCount;
+      _weights = new float[_featuresCount];
       RowCount = _features.Length / _featuresCount;
 
+      for (var i = 0; i < _weights.Length; i++)
+      {
+        if (i < extractors[0].TrajectoryStart)
+          _weights[i] = 1;
+        else
+          _weights[i] = trajectoryWeight;
+      } 
+      
       for (var row = 0; row < clips.RowCount; row++)
       {
         var clipData = clips.GetClipData(row);
@@ -85,7 +86,7 @@ namespace MotionMatching.Features
       if (_deviations[feature] < MinDeviation)
         return 0;
 
-      return (value - _means[feature]) / _deviations[feature];
+      return (value - _means[feature]) / _deviations[feature] * _weights[feature];
     }
 
     public ReadOnlySpan<float> GetRow(int row) =>

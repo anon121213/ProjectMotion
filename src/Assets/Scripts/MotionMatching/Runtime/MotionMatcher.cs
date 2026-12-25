@@ -11,6 +11,9 @@ namespace MotionMatching
   {
     private const float SearchInterval = 0.1f;
     private const float OffsetHalfLife = 0.1f;
+    private const float TrajectoryWeight = 2f;
+    private const float SkipFrameTimeDifference = 0.2f;
+    private const float RecentlyPlayedTime = 0.5f;
     
     private readonly float[] _trajectoryTimes;
 
@@ -26,6 +29,7 @@ namespace MotionMatching
     private readonly float[] _trajectory;
     private readonly float[] _features;
     private readonly float[] _query;
+    private readonly float[] _playedAt;
     
     private readonly FeatureExtractor[] _extractors;
     private readonly FeatureDatabase _featureDatabase;
@@ -35,6 +39,7 @@ namespace MotionMatching
     private float _time;
     private float _screenHeight;
     private float _heightDifference;
+    private float _clock;
     private int _firstFrame;
     private int _lastFrame;
     private int _currentFrame;
@@ -79,16 +84,20 @@ namespace MotionMatching
         _extractors[i] = new FeatureExtractor(clips[i].Data, jointNames, hipsName, _trajectoryTimes);
 
       _extractor = _extractors[0];
-      _featureDatabase = new FeatureDatabase(_extractors, _motionClips);
+      _featureDatabase = new FeatureDatabase(_extractors, _motionClips, TrajectoryWeight);
       
       _features = new float[_extractors[0].FeaturesCount];
       _query = new float[_extractors[0].FeaturesCount];
+      _playedAt = new float[_featureDatabase.RowCount];
 
       for (var i = 0; i < _differences.Length; i++) 
         _differences[i] = quaternion.identity;
       
       for (var i = 0; i < _screenRotations.Length; i++)
         _screenRotations[i] = quaternion.identity;
+
+      for (var i = 0; i < _playedAt.Length; i++) 
+        _playedAt[i] = float.MinValue;
       
       _hipsIndex = Array.IndexOf(_bvhData.Names, hipsName);
     }
@@ -96,6 +105,7 @@ namespace MotionMatching
     public void Update(float deltaTime, float2 velocity, quaternion heading)
     {
       AdvanceClip(deltaTime);
+      RememberPlayed(deltaTime);
       
       var clipHeading = ReadClipPose(_currentFrame);
       
@@ -191,8 +201,22 @@ namespace MotionMatching
         return;
       
       MotionSearch.BuildQuery(_featureDatabase, _motionClips.GetRow(_clipIndex, _currentFrame), _extractor.TrajectoryStart, _trajectory, _query);
-      var best = MotionSearch.FindBest(_featureDatabase, _query);
+      var best = MotionSearch.FindBest(_featureDatabase, _query, _playedAt, _clock - RecentlyPlayedTime);
+
+      if (best < 0)
+      {
+        _timeSinceSearch = 0;
+        return;
+      }
+      
       var found = _motionClips.GetClipData(best);
+      
+      if (found.Clip == _clipIndex && math.abs((found.Frame - _currentFrame) * _bvhData.FrameTime) < SkipFrameTimeDifference)
+      {
+        _timeSinceSearch = 0;
+        return;
+      }
+      
       UseClip(found.Clip);
       _time = (found.Frame - _firstFrame) * _bvhData.FrameTime;
       StartTransition(found.Frame);
@@ -219,6 +243,17 @@ namespace MotionMatching
       _positions[_hipsIndex].z = 0;
 
       return clipHeading;
+    }
+
+    private void RememberPlayed(float deltaTime)
+    {
+      _clock += deltaTime;
+      var startFrame = math.max(_currentFrame - (int)math.round(SkipFrameTimeDifference / _bvhData.FrameTime), _firstFrame);
+
+      for (var frame = startFrame; frame <= _currentFrame; frame++)
+      {
+        _playedAt[_motionClips.GetRow(_clipIndex, frame)] = _clock;
+      }
     }
   }
 }

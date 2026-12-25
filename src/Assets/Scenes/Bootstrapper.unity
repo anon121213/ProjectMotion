@@ -155,6 +155,12 @@ MonoBehaviour:
   - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FR.bvh
     <FirstFrame>k__BackingField: 357
     <LastFrame>k__BackingField: 4227
+  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_ID.bvh
+    <FirstFrame>k__BackingField: 655
+    <LastFrame>k__BackingField: 1555
+  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_TR1.bvh
+    <FirstFrame>k__BackingField: 304
+    <LastFrame>k__BackingField: 6775
   _jointNames:
   - LeftAnkle
   - RightAnkle

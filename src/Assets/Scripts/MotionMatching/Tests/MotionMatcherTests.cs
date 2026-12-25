@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using MotionMatching.Bvh;
+using MotionMatching.Features;
 using NUnit.Framework;
 using Unity.Mathematics;
 using static MotionMatching.Tests.FeatureTestData;
@@ -427,7 +429,136 @@ namespace MotionMatching.Tests
       Assert.AreEqual(expectedSpeed, matcher.DeltaPosition.z / deltaTime, SpeedTolerance);
     }
 
-    // ---------- Real file ----------
+    // ---------- Several clips ----------
+
+    // The walk is 1 m/s with the hips at 1 m, the run is 3 m/s with the hips at 2 m. They are different files:
+    // other useful frames, another frame time. The stick asks to run and then to walk again.
+    // Frames out of the useful ones are at 9 m, on the screen they must never be seen.
+    [Test]
+    public void Update_WalkAndRunInDifferentFiles_SwitchesThereAndBack()
+    {
+      MotionMatcher matcher = Matcher(new[] { WalkFile(), RunFile() }, 0.2f, 0.4f);
+      float previous = 1f;
+
+      foreach (float speed in new[] { 1f, 3f, 1f })
+      {
+        for (int i = 0; i < 100; i++)
+        {
+          matcher.Update(0.012f, new float2(0f, speed), quaternion.identity);
+          float height = matcher.Positions[0].y;
+          Assert.That(math.abs(height - previous), Is.LessThan(0.1f), $"stick {speed}, update {i}");
+          Assert.That(height, Is.InRange(0.99f, 2.01f), $"stick {speed}, update {i}");
+          previous = height;
+        }
+
+        Assert.AreEqual(speed, matcher.DeltaPosition.z / 0.012f, SpeedTolerance, $"stick {speed}");
+        Assert.AreEqual(speed < 2f ? 1f : 2f, previous, 0.01f, $"height, stick {speed}");
+      }
+    }
+
+    // Frame 12 of the walk plays, and the search finds a frame of the run with almost the same number.
+    // The numbers are close, but it is another clip, so it is not "already playing".
+    [Test]
+    public void Update_CloseFrameNumberInAnotherClip_IsStillAnotherClip()
+    {
+      var walk = new MotionClip(Clip(0.1f, 40, WalkForward), 11, 35);
+      var run = new MotionClip(Clip(0.1f, 40, frame => 3f * WalkForward(frame)), 11, 13);
+      MotionMatcher matcher = Matcher(new[] { walk, run }, 0.2f);
+
+      for (int i = 0; i < 5; i++)
+        matcher.Update(0.03f, new float2(0f, 3f), quaternion.identity);
+
+      Assert.AreEqual(3f, matcher.DeltaPosition.z / 0.03f, SpeedTolerance);
+    }
+
+    // ---------- What played recently ----------
+
+    // Every frame has its own speed and the stick always asks for the same one, so the best frame is always the same.
+    // Without memory the clip would play the same moment again and again.
+    // A frame may play again only when it and the 0.2 s after it have not been on the screen for half a second.
+    [TestCase(60f)]
+    [TestCase(90f)]
+    [TestCase(120f)]
+    public void Update_StickAsksForTheSameAllTheTime_ClipDoesNotGetStuck(float stickSpeed)
+    {
+      const float frameTime = 0.01f;
+      const float deltaTime = 0.007f;
+      const int neighbours = 20;
+      MotionMatcher matcher = Matcher(Clip(frameTime, 300, SpeedIsFrame), 5, 250, 0.2f);
+      var playedAt = new float[300];
+      Array.Fill(playedAt, float.MinValue);
+      int previous = 5;
+      int rewinds = 0;
+
+      for (int i = 0; i < 1000; i++)
+      {
+        matcher.Update(deltaTime, new float2(0f, stickSpeed), quaternion.identity);
+        int frame = (int)math.round(matcher.DeltaPosition.z / deltaTime);
+        float now = i * deltaTime;
+
+        if (frame < previous || frame > previous + 1)
+        {
+          rewinds++;
+          for (int near = frame; near < frame + neighbours; near++)
+            Assert.That(now - playedAt[near], Is.GreaterThan(0.48f), $"update {i}: from {previous} to {frame}, but {near} has just played");
+        }
+
+        playedAt[frame] = now;
+        previous = frame;
+      }
+
+      Assert.That(rewinds, Is.GreaterThan(5), "the search does rewind the clip");
+    }
+
+    // ---------- Real files ----------
+
+    // Two seconds of running, and then the stick is moved. The speed is measured when the character is used to it.
+    [TestCase(0f, 0f, 0.1f)]
+    [TestCase(0.7f, 0.6f, 1.1f)]
+    [TestCase(2f, 1.6f, 2.2f)]
+    public void Update_NeutralClips_StickChoosesIdleWalkOrRun(float stickSpeed, float slowest, float fastest)
+    {
+      MotionMatcher matcher = NeutralMatcher();
+      quaternion heading = quaternion.identity;
+      float walked = 0f;
+
+      for (int i = 0; i < 360; i++)
+      {
+        matcher.Update(1f / 60f, new float2(0f, i < 120 ? 2f : stickSpeed), heading);
+        heading = math.mul(heading, matcher.DeltaRotation);
+        if (i >= 240)
+          walked += math.length(matcher.DeltaPosition);
+      }
+
+      Assert.That(walked / 2f, Is.InRange(slowest, fastest), "m/s");
+    }
+
+    // The stick goes around at a constant speed, so for the character the wish is always the same: keep turning like this.
+    // The legs must go on. In 0.4 s the joints always move away from where they were by more than 3 cm on average.
+    [Test]
+    public void Update_NeutralClips_StickGoesAround_PoseDoesNotHang()
+    {
+      const int window = 24;
+      MotionMatcher matcher = NeutralMatcher();
+      quaternion heading = quaternion.identity;
+      var poses = new List<float3[]>();
+
+      for (int i = 0; i < 720; i++)
+      {
+        float2 stick = math.mul(Heading(i * 3f), new float3(0f, 0f, 0.6f)).xz;
+        matcher.Update(1f / 60f, stick, heading);
+        heading = math.mul(heading, matcher.DeltaRotation);
+        poses.Add(matcher.Positions.ToArray());
+
+        if (i < window)
+          continue;
+
+        float farthest = 0f;
+        for (int back = 1; back <= window; back++)
+          farthest = math.max(farthest, AverageDistance(poses[i - back], poses[i]));
+        Assert.That(farthest, Is.GreaterThan(0.03f), $"update {i}");
+      }
+    }
 
     // Ten seconds in the game. The stick is held in the axes of the screen, so the character turns to it
     // and then walks straight, it does not spin.
@@ -503,6 +634,15 @@ namespace MotionMatching.Tests
     private static float4 WalkThenRun(int frame) =>
       new float4(0f, 1f, frame < 30 ? frame * 0.1f : 3f + (frame - 30) * 0.3f, 0f);
 
+    // Useful frames are 5..120.
+    private static MotionClip WalkFile() =>
+      new MotionClip(Clip(0.1f, 130, frame => new float4(0f, frame < 5 || frame > 120 ? 9f : 1f, frame * 0.1f, 0f)), 5, 120);
+
+    // Useful frames are 20..100, so with the borders of the walk the clip would leave them on both sides.
+    // One frame is two times shorter than in the walk.
+    private static MotionClip RunFile() =>
+      new MotionClip(Clip(0.05f, 130, frame => new float4(0f, frame < 20 || frame > 100 ? 9f : 2f, frame * 0.15f, 0f)), 20, 100);
+
     // The clip itself has no jumps: the hips rise 10 cm per frame before the run.
     private static float4 LowWalkThenHighRun(int frame) =>
       WalkThenRun(frame) + new float4(0f, math.saturate((frame - 19) * 0.1f), 0f, 0f);
@@ -555,6 +695,12 @@ namespace MotionMatching.Tests
 
     private static MotionMatcher Matcher(BvhData clip, int firstFrame, int lastFrame, params float[] trajectoryTimes) =>
       new MotionMatcher(clip, firstFrame, lastFrame, trajectoryTimes, Array.Empty<string>(), "Hips");
+
+    private static MotionMatcher Matcher(MotionClip[] clips, params float[] trajectoryTimes) =>
+      new MotionMatcher(clips, trajectoryTimes, Array.Empty<string>(), "Hips");
+
+    private static MotionMatcher NeutralMatcher() =>
+      new MotionMatcher(NeutralClips(), new[] { 0.2f, 0.4f, 0.6f }, new[] { "LeftAnkle", "RightAnkle" }, "Hips");
 
     private static quaternion Heading(float degrees) => quaternion.RotateY(math.radians(degrees));
 

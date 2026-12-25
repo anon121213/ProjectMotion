@@ -11,6 +11,9 @@ namespace MotionMatching.Tests
   {
     private const string WalkPath = "../Data/100STYLE/Neutral/Neutral_FW.bvh";
     private const string RunPath = "../Data/100STYLE/Neutral/Neutral_FR.bvh";
+    private const string IdlePath = "../Data/100STYLE/Neutral/Neutral_ID.bvh";
+
+    private static MotionClip[] _neutralClips;
 
     public static float3 Step(float z) => new float3(0f, 0f, z);
 
@@ -54,12 +57,22 @@ namespace MotionMatching.Tests
     public const int NeutralLastFrame = 7445;
     public const int NeutralRunFirstFrame = 357;
     public const int NeutralRunLastFrame = 4227;
+    private const int NeutralIdleFirstFrame = 655;
+    private const int NeutralIdleLastFrame = 1555;
 
     public static BvhData NeutralWalkClip() => ReadClip(WalkPath);
     public static BvhData NeutralRunClip() => ReadClip(RunPath);
 
-    public static FeatureDatabase NeutralWalk() =>
-      new FeatureDatabase(FeetExtractor(NeutralWalkClip()), NeutralFirstFrame, NeutralLastFrame);
+    // Walk, run and idle, the same clips as in the game. Nobody changes them, so the files are read only once.
+    public static MotionClip[] NeutralClips() => _neutralClips ??= new[]
+    {
+      new MotionClip(NeutralWalkClip(), NeutralFirstFrame, NeutralLastFrame),
+      new MotionClip(NeutralRunClip(), NeutralRunFirstFrame, NeutralRunLastFrame),
+      new MotionClip(ReadClip(IdlePath), NeutralIdleFirstFrame, NeutralIdleLastFrame)
+    };
+
+    public static FeatureDatabase NeutralWalk(float trajectoryWeight = 1f) =>
+      new FeatureDatabase(FeetExtractor(NeutralWalkClip()), NeutralFirstFrame, NeutralLastFrame, trajectoryWeight);
 
     public static FeatureExtractor FeetExtractor(BvhData data) =>
       new FeatureExtractor(data, new[] { "LeftAnkle", "RightAnkle" }, "Hips", new[] { 0.2f, 0.4f, 0.6f });

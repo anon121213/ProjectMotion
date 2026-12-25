@@ -149,6 +149,38 @@ namespace MotionMatching.Tests
         Database(new MotionClip(HipsClip(Step(1f), Step(2f)), 1, 2), new MotionClip(HipsClip(Step(1f), Step(2f)), 1, 3)));
     }
 
+    // ---------- Weight of the trajectory ----------
+
+    // Features 0..2 are the velocity, features 3..6 are the trajectory after 1 s: position x, z and look x, z.
+    // The person never turns, so the look is always 0. The weight is for the whole trajectory, not for one number of it.
+    [Test]
+    public void TrajectoryWeight_MakesOnlyTheTrajectoryBigger()
+    {
+      FeatureDatabase plain = WithTrajectory(1f);
+      FeatureDatabase weighted = WithTrajectory(3f);
+
+      for (int row = 0; row < plain.RowCount; row++)
+      {
+        AssertRow(new[]
+        {
+          plain.GetRow(row)[0], plain.GetRow(row)[1], plain.GetRow(row)[2],
+          3f * plain.GetRow(row)[3], 3f * plain.GetRow(row)[4], 0f, 0f
+        }, weighted.GetRow(row));
+      }
+    }
+
+    // The query goes through NormalizeValue. If only the rows had the weight, the query could not be compared with them.
+    [Test]
+    public void TrajectoryWeight_IsInTheQueryToo()
+    {
+      FeatureDatabase plain = WithTrajectory(1f);
+      FeatureDatabase weighted = WithTrajectory(3f);
+
+      Assert.AreEqual(plain.NormalizeValue(2, 5f), weighted.NormalizeValue(2, 5f), Tolerance, "velocity z");
+      Assert.AreEqual(3f * plain.NormalizeValue(3, 5f), weighted.NormalizeValue(3, 5f), Tolerance, "trajectory x");
+      Assert.AreEqual(3f * plain.NormalizeValue(4, 5f), weighted.NormalizeValue(4, 5f), Tolerance, "trajectory z");
+    }
+
     // ---------- Bad input ----------
 
     // The clip has frames 0 to 3. Frame 0 has no velocity, frame 4 does not exist.
@@ -174,10 +206,13 @@ namespace MotionMatching.Tests
       Assert.AreEqual(1.96f, database.GetRow(681)[11], 0.01f, "right foot velocity z");
     }
 
-    [Test]
-    public void NeutralWalk_EveryFeatureHasZeroMeanAndUnitDeviation()
+    // Features 0..14 are the feet and the hips, features 15..26 are the trajectory.
+    // The weight stretches the trajectory, so its deviation becomes the weight.
+    [TestCase(1f)]
+    [TestCase(2f)]
+    public void NeutralWalk_EveryFeatureHasZeroMeanAndItsOwnDeviation(float trajectoryWeight)
     {
-      FeatureDatabase database = NeutralWalk();
+      FeatureDatabase database = NeutralWalk(trajectoryWeight);
 
       for (int feature = 0; feature < 27; feature++)
       {
@@ -191,7 +226,8 @@ namespace MotionMatching.Tests
 
         double mean = sum / database.RowCount;
         Assert.AreEqual(0d, mean, Tolerance, $"mean of feature {feature}");
-        Assert.AreEqual(1d, Math.Sqrt(squares / database.RowCount - mean * mean), Tolerance, $"deviation of feature {feature}");
+        double expectedDeviation = feature < 15 ? 1d : trajectoryWeight;
+        Assert.AreEqual(expectedDeviation, Math.Sqrt(squares / database.RowCount - mean * mean), Tolerance, $"deviation of feature {feature}");
       }
     }
 
@@ -221,6 +257,21 @@ namespace MotionMatching.Tests
     private static FeatureDatabase SlowThenFast() => Database(
       new MotionClip(HipsClip(Step(50f), Step(1f), Step(2f), Step(-70f)), 2, 3),
       new MotionClip(HipsClip(Step(90f), Step(-90f), Step(3f), Step(6f), Step(8f), Step(70f)), 3, 5));
+
+    // Two clips, so the weight goes through the constructor for several clips. One frame lasts one second.
+    private static FeatureDatabase WithTrajectory(float weight)
+    {
+      BvhData first = HipsClip(new float3(1f, 0f, 1f), new float3(-2f, 1f, 3f), new float3(4f, 0f, 2f), new float3(0f, 2f, 7f));
+      BvhData second = HipsClip(new float3(3f, 0f, -1f), new float3(5f, 1f, 0f), new float3(-1f, 0f, 4f));
+
+      return new FeatureDatabase(
+        new[] { TrajectoryExtractor(first), TrajectoryExtractor(second) },
+        new MotionClips(new[] { new MotionClip(first, 1, 3), new MotionClip(second, 1, 2) }),
+        weight);
+    }
+
+    private static FeatureExtractor TrajectoryExtractor(BvhData data) =>
+      new FeatureExtractor(data, Array.Empty<string>(), "Hips", new[] { 1f });
 
     private static void AssertRowIsFrame(FeatureDatabase database, int row, FeatureExtractor extractor, int frame)
     {

@@ -21,13 +21,17 @@ namespace MotionMatching.Search
       return cost;
     }
 
-    public static int FindBest(FeatureDatabase database, ReadOnlySpan<float> query)
+     public static int FindBest(FeatureDatabase database, ReadOnlySpan<float> query,
+      ReadOnlySpan<float> playedAt = default, float playedBefore = 0f)
     {
       var bestCost = float.MaxValue;
       var bestRow = -1;
       
       for (int i = 0; i < database.RowCount; i++)
       {
+        if(playedAt.Length > 0 && playedAt[i] > playedBefore)
+          continue;
+        
         var row = database.GetRow(i);
         var cost = GetCost(query, row);
 
