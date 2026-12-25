@@ -9,29 +9,32 @@ namespace MotionMatching.Preview
 {
   public sealed class SkeletonPreview : MonoBehaviour
   {
-    [SerializeField] private string _filePath = "../Data/100STYLE/Neutral/Neutral_FW.bvh";
+    [SerializeField] private MotionsData[] _motionsData;
 
     [SerializeField] private string[] _jointNames = { "LeftAnkle", "RightAnkle" };
     [SerializeField] private string _hipsName = "Hips";
     [SerializeField] private float[] _trajectoryTimes = {0.2f, 0.4f, 0.6f};
     
-    [SerializeField] private int _firstFrame = 327;
-    [SerializeField] private int _lastFrame = 7445;
-    
     private BvhData _bvhData;
     private float2 _stickVelocity;
     private float3 _rootPosition;
     private quaternion _rootHeading = quaternion.identity;
+    private MotionClip[] _clips;
     
     private MotionMatcher _motionMatcher;
 
     private void Awake()
     {
-      var text = File.ReadAllText(_filePath);
-      _bvhData = BvhParser.ParseBvh(text).ToUnityInPlace();
-
-      _motionMatcher = new MotionMatcher(_bvhData, _firstFrame, _lastFrame, _trajectoryTimes, _jointNames, _hipsName);
+      _clips = new MotionClip[_motionsData.Length];
       
+      for (int i = 0; i < _motionsData.Length; i++)
+      {
+        var text = File.ReadAllText(_motionsData[i].Path);
+        _bvhData = BvhParser.ParseBvh(text).ToUnityInPlace();
+        _clips[i] = new MotionClip(_bvhData, _motionsData[i].FirstFrame, _motionsData[i].LastFrame);
+      }
+
+      _motionMatcher = new MotionMatcher(_clips, _trajectoryTimes, _jointNames, _hipsName);
     }
 
     public void OnTrajectoryChange(float2 velocity)
@@ -87,6 +90,14 @@ namespace MotionMatching.Preview
         Debug.DrawLine(lastPosition, worldPoint, color);
         lastPosition = worldPoint;
       }
+    }
+    
+    [Serializable]
+    private struct MotionsData
+    {
+      [field: SerializeField] public string Path { get; private set; }
+      [field: SerializeField] public int FirstFrame { get; private set; }
+      [field: SerializeField] public int LastFrame { get; private set; }
     }
   }
 }

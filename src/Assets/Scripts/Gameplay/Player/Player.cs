@@ -8,6 +8,8 @@ namespace Gameplay.Player
 {
   public sealed class Player : IInitializable, IDisposable
   {
+    private const float MaxSpeed = 2f;
+    
     private readonly IInputService _inputService;
     private readonly SkeletonPreview _preview;
 
@@ -25,7 +27,7 @@ namespace Gameplay.Player
 
     private void OnMove(Vector2 velocity)
     {
-      _preview.OnTrajectoryChange(velocity * 0.7f);
+      _preview.OnTrajectoryChange(velocity * MaxSpeed);
     }
 
     public void Dispose()

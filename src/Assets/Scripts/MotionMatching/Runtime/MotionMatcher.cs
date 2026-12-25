@@ -12,11 +12,9 @@ namespace MotionMatching
     private const float SearchInterval = 0.1f;
     private const float OffsetHalfLife = 0.1f;
     
-    private readonly int _firstFrame;
-    private readonly int _lastFrame;
     private readonly float[] _trajectoryTimes;
 
-    private readonly BvhData _bvhData;
+    private BvhData _bvhData;
     
     private readonly float3[] _positions;
     private readonly float3[] _previousPositions;
@@ -29,15 +27,22 @@ namespace MotionMatching
     private readonly float[] _features;
     private readonly float[] _query;
     
-    private readonly FeatureExtractor _extractor;
+    private readonly FeatureExtractor[] _extractors;
     private readonly FeatureDatabase _featureDatabase;
     
     private readonly int _hipsIndex;
     private float _timeSinceSearch;
     private float _time;
-    private int _currentFrame;
     private float _screenHeight;
     private float _heightDifference;
+    private int _firstFrame;
+    private int _lastFrame;
+    private int _currentFrame;
+    private int _clipIndex;
+
+    private MotionClips _motionClips;
+    private FeatureExtractor _extractor;
+    private MotionClip[] _clips;
     
     public float3 DeltaPosition { get; private set; }
     public quaternion DeltaRotation { get; private set; }
@@ -47,11 +52,18 @@ namespace MotionMatching
     public ReadOnlySpan<float> StickTrajectory => _trajectory;
 
     public MotionMatcher(BvhData bvhData, int firstFrame, int lastFrame, float[] trajectoryTimes, string[] jointNames, string hipsName)
+      : this(new[] { new MotionClip(bvhData, firstFrame, lastFrame) }, trajectoryTimes, jointNames, hipsName)
     {
-      _bvhData = bvhData;
-      _firstFrame = firstFrame;
-      _lastFrame = lastFrame;
+    }
+    
+    public MotionMatcher(MotionClip[] clips, float[] trajectoryTimes, string[] jointNames, string hipsName)
+    {
+      _clips = clips;
+      _bvhData = clips[0].Data;
+      _firstFrame = clips[0].FirstFrame;
+      _lastFrame = clips[0].LastFrame;
       _trajectoryTimes = trajectoryTimes;
+      _motionClips = new MotionClips(clips);
 
       _positions = new float3[_bvhData.Parents.Length];
       _previousPositions = new float3[_bvhData.Parents.Length];
@@ -61,12 +73,16 @@ namespace MotionMatching
       _differences = new quaternion[_bvhData.Parents.Length];
       _screenRotations = new quaternion[_bvhData.Parents.Length];
       _trajectory = new float[_trajectoryTimes.Length * FeatureExtractor.FeaturesPerTrajectory];
+      _extractors = new FeatureExtractor[clips.Length];
       
-      _extractor = new FeatureExtractor(_bvhData, jointNames, hipsName, _trajectoryTimes);
-      _featureDatabase = new FeatureDatabase(_extractor, _firstFrame, _lastFrame);
+      for (var i = 0; i < clips.Length; i++) 
+        _extractors[i] = new FeatureExtractor(clips[i].Data, jointNames, hipsName, _trajectoryTimes);
+
+      _extractor = _extractors[0];
+      _featureDatabase = new FeatureDatabase(_extractors, _motionClips);
       
-      _features = new float[_extractor.FeaturesCount];
-      _query = new float[_extractor.FeaturesCount];
+      _features = new float[_extractors[0].FeaturesCount];
+      _query = new float[_extractors[0].FeaturesCount];
 
       for (var i = 0; i < _differences.Length; i++) 
         _differences[i] = quaternion.identity;
@@ -93,6 +109,15 @@ namespace MotionMatching
       WriteStickTrajectory(velocity, heading);
 
       SearchFrame(deltaTime);
+    }
+
+    private void UseClip(int clipIndex)
+    {
+      _clipIndex = clipIndex;
+      _bvhData = _clips[clipIndex].Data;
+      _firstFrame = _clips[clipIndex].FirstFrame;
+      _lastFrame = _clips[clipIndex].LastFrame;
+      _extractor = _extractors[clipIndex];
     }
 
     private void AdvanceClip(float deltaTime)
@@ -165,10 +190,12 @@ namespace MotionMatching
       if (_timeSinceSearch < SearchInterval) 
         return;
       
-      MotionSearch.BuildQuery(_featureDatabase, _currentFrame - _firstFrame, _extractor.TrajectoryStart, _trajectory, _query);
+      MotionSearch.BuildQuery(_featureDatabase, _motionClips.GetRow(_clipIndex, _currentFrame), _extractor.TrajectoryStart, _trajectory, _query);
       var best = MotionSearch.FindBest(_featureDatabase, _query);
-      _time = best * _bvhData.FrameTime;
-      StartTransition(_firstFrame + best);
+      var found = _motionClips.GetClipData(best);
+      UseClip(found.Clip);
+      _time = (found.Frame - _firstFrame) * _bvhData.FrameTime;
+      StartTransition(found.Frame);
       _timeSinceSearch = 0;
     }
     

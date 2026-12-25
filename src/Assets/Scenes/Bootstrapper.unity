@@ -136,6 +136,33 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0942d391394a42278f7f6bb3be6a5881, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Infrastructure.DontDestroyOnLoad
+--- !u!114 &1199120998
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1199120994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac9769623d4843729d6240ece50d5cff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MM.Runtime::MotionMatching.MotionMatching.Runtime.Preview.SkeletonPreview
+  _motionsData:
+  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FW.bvh
+    <FirstFrame>k__BackingField: 327
+    <LastFrame>k__BackingField: 7445
+  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FR.bvh
+    <FirstFrame>k__BackingField: 357
+    <LastFrame>k__BackingField: 4227
+  _jointNames:
+  - LeftAnkle
+  - RightAnkle
+  _hipsName: Hips
+  _trajectoryTimes:
+  - 0.2
+  - 0.4
+  - 0.6
 --- !u!1001 &1371938212
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -144,6 +171,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: -7081843867450336503, guid: c3b8293008cad45d49fc67963776573f, type: 3}
+      propertyPath: _skeletonPreview
+      value: 
+      objectReference: {fileID: 1199120998}
     - target: {fileID: 2095327892503529676, guid: c3b8293008cad45d49fc67963776573f, type: 3}
       propertyPath: m_Name
       value: Bootstrap
@@ -195,6 +226,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2095327892503529676, guid: c3b8293008cad45d49fc67963776573f, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1199120997}
+    - targetCorrespondingSourceObject: {fileID: 2095327892503529676, guid: c3b8293008cad45d49fc67963776573f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1199120998}
   m_SourcePrefab: {fileID: 100100000, guid: c3b8293008cad45d49fc67963776573f, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
