@@ -17,10 +17,10 @@ namespace MotionMatching
     private readonly float[] _trajectoryTimes;
 
     private readonly BvhData _bvhData;
-    private readonly float3[] _localPositions;
     
     private readonly float3[] _positions;
     private readonly float3[] _previousPositions;
+    private readonly float3[] _screenPositions;
     private readonly quaternion[] _differences;
     private readonly quaternion[] _rotations;
     private readonly quaternion[] _previousRotations;
@@ -33,18 +33,16 @@ namespace MotionMatching
     private readonly FeatureDatabase _featureDatabase;
     
     private readonly int _hipsIndex;
-    private float _currentBuildTime;
+    private float _timeSinceSearch;
     private float _time;
     private int _currentFrame;
     private float _screenHeight;
     private float _heightDifference;
     
-    private bool _clipRewound;
-    
     public float3 DeltaPosition { get; private set; }
     public quaternion DeltaRotation { get; private set; }
     
-    public ReadOnlySpan<float3> Positions => _localPositions;
+    public ReadOnlySpan<float3> Positions => _screenPositions;
     public ReadOnlySpan<float> FoundTrajectory => _features.AsSpan(_extractor.TrajectoryStart);
     public ReadOnlySpan<float> StickTrajectory => _trajectory;
 
@@ -59,7 +57,7 @@ namespace MotionMatching
       _previousPositions = new float3[_bvhData.Parents.Length];
       _rotations = new quaternion[_bvhData.Parents.Length];
       _previousRotations = new quaternion[_bvhData.Parents.Length];
-      _localPositions = new float3[_bvhData.Parents.Length];
+      _screenPositions = new float3[_bvhData.Parents.Length];
       _differences = new quaternion[_bvhData.Parents.Length];
       _screenRotations = new quaternion[_bvhData.Parents.Length];
       _trajectory = new float[_trajectoryTimes.Length * FeatureExtractor.FeaturesPerTrajectory];
@@ -81,6 +79,24 @@ namespace MotionMatching
 
     public void Update(float deltaTime, float2 velocity, quaternion heading)
     {
+      AdvanceClip(deltaTime);
+      
+      var clipHeading = ReadClipPose(_currentFrame);
+      
+      SmoothPose(deltaTime);
+      
+      _extractor.Extract(_currentFrame, _features);
+
+      CalculateDeltaPosition(deltaTime, heading);
+      CalculateDeltaRotation(deltaTime, clipHeading);
+      
+      WriteStickTrajectory(velocity, heading);
+
+      SearchFrame(deltaTime);
+    }
+
+    private void AdvanceClip(float deltaTime)
+    {
       _time += deltaTime;
 
       var passedFrames = (int)(_time / _bvhData.FrameTime);
@@ -90,73 +106,92 @@ namespace MotionMatching
       {
         _currentFrame = _firstFrame;
         _time = 0;
-        _clipRewound = true;
+        StartTransition(_firstFrame);
       }
+    }
 
-      ForwardKinematics.ReadLocalPose(_bvhData, _currentFrame, _positions, _rotations);
-      
-      var clipHeading = CharacterSpace.GetHeading(_rotations[_hipsIndex]);
-      _rotations[_hipsIndex] = math.mul(math.inverse(clipHeading), _rotations[_hipsIndex]);
-      _positions[_hipsIndex].x = 0;
-      _positions[_hipsIndex].z = 0;
-      
+    private void SmoothPose(float deltaTime)
+    {
       var keep = math.pow(0.5f, deltaTime / OffsetHalfLife);
       
       for (var i = 0; i < _rotations.Length; i++)
       {
         var clip = _rotations[i];
-        if (_clipRewound)
-          _differences[i] = math.mul(_screenRotations[i], math.inverse(clip));
-        else
-          _differences[i] = math.slerp(quaternion.identity, _differences[i], keep);
-
+        _differences[i] = math.slerp(quaternion.identity, _differences[i], keep);
         _screenRotations[i] = math.mul(_differences[i], clip);
         _rotations[i] = _screenRotations[i];
       }
       
-      if (_clipRewound)
-        _heightDifference = _screenHeight - _positions[_hipsIndex].y;
-      else
-        _heightDifference *= keep;
-      
+      _heightDifference *= keep;
       _positions[_hipsIndex].y += _heightDifference;
       _screenHeight = _positions[_hipsIndex].y;
-      _clipRewound = false;
 
       ForwardKinematics.LocalToWorld(_bvhData.Parents, _positions, _rotations);
       
-      ForwardKinematics.ComputePose(_bvhData, _currentFrame - 1, _previousPositions, _previousRotations);
-      _extractor.Extract(_currentFrame, _features);
-
       for (var i = 0; i < _positions.Length; i++) 
-        _localPositions[i] = _positions[i];
-      
+        _screenPositions[i] = _positions[i];
+    }
+
+    private void CalculateDeltaPosition(float deltaTime, quaternion heading)
+    {
       var start = _extractor.HipsVelocityStart;
       var localVelocity = new float3(_features[start], 0, _features[start + 2]);
       DeltaPosition = math.mul(heading, localVelocity) * deltaTime;
-      
+    }
+
+    private void CalculateDeltaRotation(float deltaTime, quaternion clipHeading)
+    {
+      ForwardKinematics.ComputePose(_bvhData, _currentFrame - 1, _previousPositions, _previousRotations);
       var previousHeading = CharacterSpace.GetHeading(_previousRotations[_hipsIndex]);
       var forward = math.mul(clipHeading, new float3(0, 0, 1));
       var turned = CharacterSpace.GetLocalDirection(forward, previousHeading);
       var angle = math.atan2(turned.x, turned.z);
       var turnSpeed = angle / _bvhData.FrameTime;
       DeltaRotation = quaternion.RotateY(turnSpeed * deltaTime);
-      
+    }
+    
+    private void WriteStickTrajectory(float2 velocity, quaternion heading)
+    {
       var stick = new float3(velocity.x, 0, velocity.y);
       var localStick = CharacterSpace.GetLocalDirection(stick, heading).xz;
       var look = math.normalizesafe(localStick, new float2(0, 1));
       DesiredTrajectory.Write(localStick, look, _trajectoryTimes, _trajectory);
+    }
+    
+    private void SearchFrame(float deltaTime)
+    {
+      _timeSinceSearch += deltaTime;
       
-      _currentBuildTime += deltaTime;
+      if (_timeSinceSearch < SearchInterval) 
+        return;
+      
+      MotionSearch.BuildQuery(_featureDatabase, _currentFrame - _firstFrame, _extractor.TrajectoryStart, _trajectory, _query);
+      var best = MotionSearch.FindBest(_featureDatabase, _query);
+      _time = best * _bvhData.FrameTime;
+      StartTransition(_firstFrame + best);
+      _timeSinceSearch = 0;
+    }
+    
+    private void StartTransition(int frame)
+    {
+      ReadClipPose(frame);
 
-      if (_currentBuildTime >= SearchInterval)
-      {
-        MotionSearch.BuildQuery(_featureDatabase, _currentFrame - _firstFrame, _extractor.TrajectoryStart, _trajectory, _query);
-        var best = MotionSearch.FindBest(_featureDatabase, _query);
-        _time = best * _bvhData.FrameTime;
-        _clipRewound = true;
-        _currentBuildTime = 0;
-      }
+      for (var i = 0; i < _rotations.Length; i++) 
+        _differences[i] = math.mul(_screenRotations[i], math.inverse(_rotations[i]));
+      
+      _heightDifference = _screenHeight - _positions[_hipsIndex].y;
+    }
+    
+    private quaternion ReadClipPose(int frame)
+    {
+      ForwardKinematics.ReadLocalPose(_bvhData, frame, _positions, _rotations);
+      
+      var clipHeading = CharacterSpace.GetHeading(_rotations[_hipsIndex]);
+      _rotations[_hipsIndex] = math.mul(math.inverse(clipHeading), _rotations[_hipsIndex]);
+      _positions[_hipsIndex].x = 0;
+      _positions[_hipsIndex].z = 0;
+
+      return clipHeading;
     }
   }
 }
