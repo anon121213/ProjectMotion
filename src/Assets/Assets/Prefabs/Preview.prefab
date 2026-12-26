@@ -62,6 +62,8 @@ MonoBehaviour:
   _jointNames:
   - LeftAnkle
   - RightAnkle
+  - LeftWrist
+  - RightWrist
   _hipsName: Hips
   _trajectoryTimes:
   - 0.2

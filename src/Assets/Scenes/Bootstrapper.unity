@@ -119,151 +119,17 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &59872034
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 59872037}
-  - component: {fileID: 59872036}
-  - component: {fileID: 59872035}
-  m_Layer: 0
-  m_Name: Preview
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &59872035
+--- !u!114 &59872036 stripped
 MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
+  m_CorrespondingSourceObject: {fileID: 8631216127851424539, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+  m_PrefabInstance: {fileID: 7927540851887530080}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 59872034}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0942d391394a42278f7f6bb3be6a5881, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Infrastructure.DontDestroyOnLoad
---- !u!114 &59872036
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 59872034}
+  m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ac9769623d4843729d6240ece50d5cff, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MM.Runtime::MotionMatching.MotionMatching.Runtime.Preview.SkeletonPreview
-  _motionsData:
-  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FW.bvh
-    <FirstFrame>k__BackingField: 327
-    <LastFrame>k__BackingField: 7445
-  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FR.bvh
-    <FirstFrame>k__BackingField: 357
-    <LastFrame>k__BackingField: 4227
-  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_ID.bvh
-    <FirstFrame>k__BackingField: 655
-    <LastFrame>k__BackingField: 1555
-  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_TR1.bvh
-    <FirstFrame>k__BackingField: 304
-    <LastFrame>k__BackingField: 6775
-  _jointNames:
-  - LeftAnkle
-  - RightAnkle
-  _hipsName: Hips
-  _trajectoryTimes:
-  - 0.2
-  - 0.4
-  - 0.6
-  _model: {fileID: 1473166357}
---- !u!4 &59872037
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 59872034}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 1119570002}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &1119570001
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 59872037}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-      propertyPath: m_Name
-      value: Y Bot
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1473166357}
-  m_SourcePrefab: {fileID: 100100000, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
---- !u!4 &1119570002 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-  m_PrefabInstance: {fileID: 1119570001}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1199120994 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2095327892503529676, guid: c3b8293008cad45d49fc67963776573f, type: 3}
@@ -345,77 +211,66 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1199120997}
   m_SourcePrefab: {fileID: 100100000, guid: c3b8293008cad45d49fc67963776573f, type: 3}
---- !u!1 &1473166355 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-  m_PrefabInstance: {fileID: 1119570001}
-  m_PrefabAsset: {fileID: 0}
---- !u!95 &1473166356 stripped
-Animator:
-  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
-  m_PrefabInstance: {fileID: 1119570001}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &1473166357
-MonoBehaviour:
+--- !u!1001 &7927540851887530080
+PrefabInstance:
   m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1473166355}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f723bb0217814549bf34794043153695, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MM.Runtime::MotionMatching.Preview.CharacterModel
-  _animator: {fileID: 1473166356}
-  _bones:
-  - <Joint>k__BackingField: Hips
-    <Bone>k__BackingField: 0
-  - <Joint>k__BackingField: Chest
-    <Bone>k__BackingField: 7
-  - <Joint>k__BackingField: Chest2
-    <Bone>k__BackingField: 8
-  - <Joint>k__BackingField: Chest4
-    <Bone>k__BackingField: 54
-  - <Joint>k__BackingField: Neck
-    <Bone>k__BackingField: 9
-  - <Joint>k__BackingField: Head
-    <Bone>k__BackingField: 10
-  - <Joint>k__BackingField: LeftCollar
-    <Bone>k__BackingField: 11
-  - <Joint>k__BackingField: LeftShoulder
-    <Bone>k__BackingField: 13
-  - <Joint>k__BackingField: LeftElbow
-    <Bone>k__BackingField: 15
-  - <Joint>k__BackingField: LeftWrist
-    <Bone>k__BackingField: 17
-  - <Joint>k__BackingField: LeftHip
-    <Bone>k__BackingField: 1
-  - <Joint>k__BackingField: LeftKnee
-    <Bone>k__BackingField: 3
-  - <Joint>k__BackingField: LeftAnkle
-    <Bone>k__BackingField: 5
-  - <Joint>k__BackingField: LeftToe
-    <Bone>k__BackingField: 19
-  - <Joint>k__BackingField: RightCollar
-    <Bone>k__BackingField: 12
-  - <Joint>k__BackingField: RightShoulder
-    <Bone>k__BackingField: 14
-  - <Joint>k__BackingField: RightElbow
-    <Bone>k__BackingField: 16
-  - <Joint>k__BackingField: RightWrist
-    <Bone>k__BackingField: 18
-  - <Joint>k__BackingField: RightHip
-    <Bone>k__BackingField: 2
-  - <Joint>k__BackingField: RightKnee
-    <Bone>k__BackingField: 4
-  - <Joint>k__BackingField: RightAnkle
-    <Bone>k__BackingField: 6
-  - <Joint>k__BackingField: RightToe
-    <Bone>k__BackingField: 20
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 634818878420226417, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 634818878420226417, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 634818878420226417, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 634818878420226417, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 634818878420226417, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 634818878420226417, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 634818878420226417, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 634818878420226417, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 634818878420226417, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 634818878420226417, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3641911038691273703, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+      propertyPath: m_Name
+      value: Preview
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
   - {fileID: 1371938212}
-  - {fileID: 59872037}
+  - {fileID: 7927540851887530080}

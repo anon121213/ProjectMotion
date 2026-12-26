@@ -14,6 +14,7 @@ namespace MotionMatching
     private const float TrajectoryWeight = 2f;
     private const float SkipFrameTimeDifference = 0.2f;
     private const float RecentlyPlayedTime = 0.5f;
+    private const float SwitchThreshold = 0.5f;
     
     private readonly float[] _trajectoryTimes;
 
@@ -49,7 +50,7 @@ namespace MotionMatching
     private FeatureExtractor _extractor;
     private readonly MotionClips _motionClips;
     private readonly MotionClip[] _clips;
-    
+
     public float3 DeltaPosition { get; private set; }
     public quaternion DeltaRotation { get; private set; }
     
@@ -205,13 +206,23 @@ namespace MotionMatching
       
       if (_timeSinceSearch < SearchInterval) 
         return;
-      
-      MotionSearch.BuildQuery(_featureDatabase, _motionClips.GetRow(_clipIndex, _currentFrame), _extractor.TrajectoryStart, _trajectory, _query);
-      var best = MotionSearch.FindBest(_featureDatabase, _query, _playedAt, _clock - RecentlyPlayedTime);
 
+      var row = _motionClips.GetRow(_clipIndex, _currentFrame);
+      MotionSearch.BuildQuery(_featureDatabase, row, _extractor.TrajectoryStart, _trajectory, _query);
+      var best = MotionSearch.FindBest(_featureDatabase, _query, _playedAt, _clock - RecentlyPlayedTime);
+      
       if (best < 0)
       {
         _timeSinceSearch = 0;
+        return;
+      }
+      
+      var cost = MotionSearch.GetCost(_query, _featureDatabase.GetRow(row));
+      var bestCost = MotionSearch.GetCost(_query, _featureDatabase.GetRow(best));
+
+      if (cost <= bestCost * SwitchThreshold)
+      {
+        _timeSinceSearch = 0; 
         return;
       }
       
