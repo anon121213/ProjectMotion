@@ -14,7 +14,7 @@ namespace MotionMatching
     private const float TrajectoryWeight = 2f;
     private const float SkipFrameTimeDifference = 0.2f;
     private const float RecentlyPlayedTime = 0.5f;
-    private const float SwitchThreshold = 0.5f;
+    private const float SwitchThreshold = 1.3f;
     
     private readonly float[] _trajectoryTimes;
 
