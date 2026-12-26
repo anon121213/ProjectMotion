@@ -14,6 +14,7 @@ namespace MotionMatching.Preview
     [SerializeField] private string[] _jointNames = { "LeftAnkle", "RightAnkle" };
     [SerializeField] private string _hipsName = "Hips";
     [SerializeField] private float[] _trajectoryTimes = {0.2f, 0.4f, 0.6f};
+    [SerializeField] private CharacterModel _model;
     
     private BvhData _bvhData;
     private float2 _stickVelocity;
@@ -35,6 +36,7 @@ namespace MotionMatching.Preview
       }
 
       _motionMatcher = new MotionMatcher(_clips, _trajectoryTimes, _jointNames, _hipsName);
+      _model.Initialize(_bvhData.Names);
     }
 
     public void OnTrajectoryChange(float2 velocity)
@@ -52,6 +54,7 @@ namespace MotionMatching.Preview
       DrawTrajectory(_motionMatcher.StickTrajectory, Color.deepPink);
 
       DrawActor();
+      _model.SetPose(_motionMatcher.Rotations, _motionMatcher.Positions, _rootPosition, _rootHeading);
     }
 
     private void DrawActor()

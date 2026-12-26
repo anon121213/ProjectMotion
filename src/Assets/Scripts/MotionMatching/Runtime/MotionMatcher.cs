@@ -26,6 +26,7 @@ namespace MotionMatching
     private readonly quaternion[] _rotations;
     private readonly quaternion[] _previousRotations;
     private readonly quaternion[] _screenRotations;
+    private readonly quaternion[] _screenWorldRotations;
     private readonly float[] _trajectory;
     private readonly float[] _features;
     private readonly float[] _query;
@@ -45,14 +46,15 @@ namespace MotionMatching
     private int _currentFrame;
     private int _clipIndex;
 
-    private MotionClips _motionClips;
     private FeatureExtractor _extractor;
-    private MotionClip[] _clips;
+    private readonly MotionClips _motionClips;
+    private readonly MotionClip[] _clips;
     
     public float3 DeltaPosition { get; private set; }
     public quaternion DeltaRotation { get; private set; }
     
     public ReadOnlySpan<float3> Positions => _screenPositions;
+    public ReadOnlySpan<quaternion> Rotations => _screenWorldRotations;
     public ReadOnlySpan<float> FoundTrajectory => _features.AsSpan(_extractor.TrajectoryStart);
     public ReadOnlySpan<float> StickTrajectory => _trajectory;
 
@@ -77,6 +79,7 @@ namespace MotionMatching
       _screenPositions = new float3[_bvhData.Parents.Length];
       _differences = new quaternion[_bvhData.Parents.Length];
       _screenRotations = new quaternion[_bvhData.Parents.Length];
+      _screenWorldRotations = new quaternion[_bvhData.Parents.Length];
       _trajectory = new float[_trajectoryTimes.Length * FeatureExtractor.FeaturesPerTrajectory];
       _extractors = new FeatureExtractor[clips.Length];
       
@@ -165,6 +168,9 @@ namespace MotionMatching
       
       for (var i = 0; i < _positions.Length; i++) 
         _screenPositions[i] = _positions[i];
+      
+      for (var i = 0; i < _rotations.Length; i++) 
+        _screenWorldRotations[i] = _rotations[i];
     }
 
     private void CalculateDeltaPosition(float deltaTime, quaternion heading)
