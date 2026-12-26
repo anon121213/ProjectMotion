@@ -91,7 +91,10 @@ namespace MotionMatching.Preview
         lastPosition = worldPoint;
       }
     }
-    
+
+    private void OnDestroy() => 
+      _motionMatcher?.Dispose();
+
     [Serializable]
     private struct MotionsData
     {

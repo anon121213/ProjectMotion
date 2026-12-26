@@ -1,18 +1,21 @@
 using System;
+using Unity.Collections;
 using Unity.Mathematics;
 
 namespace MotionMatching.Features
 {
-  public sealed class FeatureDatabase
+  public sealed class FeatureDatabase : IDisposable
   {
     private const float MinDeviation = 0.001f;
 
-    private readonly float[] _features;
+    private NativeArray<float> _features;
+    
     private readonly float[] _means;
     private readonly float[] _deviations;
     private readonly float[] _weights;
 
-    private readonly int _featuresCount;
+    public readonly int FeaturesCount;
+    public NativeArray<float>.ReadOnly Features => _features.AsReadOnly();
     
     public int RowCount { get; }
 
@@ -23,12 +26,12 @@ namespace MotionMatching.Features
 
     public FeatureDatabase(FeatureExtractor[] extractors, MotionClips clips, float trajectoryWeight = 1f)
     {
-      _features = new float[extractors[0].FeaturesCount * clips.RowCount];
+      _features = new NativeArray<float>(extractors[0].FeaturesCount * clips.RowCount, Allocator.Persistent);
       _means = new float[extractors[0].FeaturesCount];
       _deviations = new float[extractors[0].FeaturesCount];
-      _featuresCount = extractors[0].FeaturesCount;
-      _weights = new float[_featuresCount];
-      RowCount = _features.Length / _featuresCount;
+      FeaturesCount = extractors[0].FeaturesCount;
+      _weights = new float[FeaturesCount];
+      RowCount = _features.Length / FeaturesCount;
 
       for (var i = 0; i < _weights.Length; i++)
       {
@@ -42,7 +45,7 @@ namespace MotionMatching.Features
       {
         var clipData = clips.GetClipData(row);
         var extractor = extractors[clipData.Clip];
-        extractor.Extract(clipData.Frame, _features.AsSpan(row * extractor.FeaturesCount, extractor.FeaturesCount));
+        extractor.Extract(clipData.Frame, _features.AsSpan().Slice(row * extractor.FeaturesCount, extractor.FeaturesCount));
       }
 
       Normalize();
@@ -50,12 +53,12 @@ namespace MotionMatching.Features
     
     private void Normalize()
     {
-      for (var feature = 0; feature < _featuresCount; feature++)
+      for (var feature = 0; feature < FeaturesCount; feature++)
       {
         float means = 0;
         for (var row = 0; row < RowCount; row++)
         {
-          var featureIndex = row * _featuresCount + feature;
+          var featureIndex = row * FeaturesCount + feature;
           means += _features[featureIndex];
         }
 
@@ -66,7 +69,7 @@ namespace MotionMatching.Features
 
         for (var row = 0; row < RowCount; row++)
         {
-          var featureIndex = row * _featuresCount + feature;
+          var featureIndex = row * FeaturesCount + feature;
           var difference = _features[featureIndex] - _means[feature];
           deviation += difference * difference;
         }
@@ -75,7 +78,7 @@ namespace MotionMatching.Features
 
         for (var row = 0; row < RowCount; row++)
         {
-          var featureIndex = row * _featuresCount + feature;
+          var featureIndex = row * FeaturesCount + feature;
           _features[featureIndex] = NormalizeValue(feature, _features[featureIndex]);
         }
       }
@@ -90,6 +93,9 @@ namespace MotionMatching.Features
     }
 
     public ReadOnlySpan<float> GetRow(int row) =>
-      _features.AsSpan(_featuresCount * row, _featuresCount);
+      _features.AsReadOnlySpan().Slice(FeaturesCount * row, FeaturesCount);
+
+    public void Dispose() => 
+      _features.Dispose();
   }
 }

@@ -7,7 +7,7 @@ using Unity.Mathematics;
 
 namespace MotionMatching
 {
-  public sealed class MotionMatcher
+  public sealed class MotionMatcher : IDisposable
   {
     private const float SearchInterval = 0.1f;
     private const float OffsetHalfLife = 0.1f;
@@ -255,5 +255,8 @@ namespace MotionMatching
         _playedAt[_motionClips.GetRow(_clipIndex, frame)] = _clock;
       }
     }
+
+    public void Dispose() => 
+      _featureDatabase?.Dispose();
   }
 }

@@ -1,10 +1,15 @@
 using System;
 using MotionMatching.Features;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Profiling;
 
 namespace MotionMatching.Search
 {
   public static class MotionSearch
   {
+    private static readonly ProfilerMarker FindBestMarker = new("MotionMatching.FindBest");
+    
     public static float GetCost(ReadOnlySpan<float> query, ReadOnlySpan<float> row)
     {
       if (query.Length != row.Length)
@@ -24,25 +29,32 @@ namespace MotionMatching.Search
      public static int FindBest(FeatureDatabase database, ReadOnlySpan<float> query,
       ReadOnlySpan<float> playedAt = default, float playedBefore = 0f)
     {
-      var bestCost = float.MaxValue;
-      var bestRow = -1;
-      
-      for (int i = 0; i < database.RowCount; i++)
-      {
-        if(playedAt.Length > 0 && playedAt[i] > playedBefore)
-          continue;
-        
-        var row = database.GetRow(i);
-        var cost = GetCost(query, row);
+      using var marker = FindBestMarker.Auto();
 
-        if (bestCost < cost)
-          continue;
-        
-        bestRow = i;
-        bestCost = cost;
-      }
+      if (query.Length != database.FeaturesCount)
+        throw new  ArgumentException("query must have one value per feature.");
       
-      return bestRow;
+      var queryTemp = new NativeArray<float>(query.Length, Allocator.TempJob);
+      var playedAtTemp = new NativeArray<float>(playedAt.Length, Allocator.TempJob);
+      var resultTemp = new NativeArray<int>(1, Allocator.TempJob);
+
+      query.CopyTo(queryTemp.AsSpan());
+      playedAt.CopyTo(playedAtTemp.AsSpan());
+      
+      new FindBestJob()
+      {
+        Features = database.Features,
+        Query = queryTemp,
+        PlayedAt = playedAtTemp,
+        PlayedBefore = playedBefore,
+        Result = resultTemp
+      }.Run();
+      
+      var result = resultTemp[0];
+      queryTemp.Dispose();
+      playedAtTemp.Dispose();
+      resultTemp.Dispose();
+      return result;
     }
 
     public static void BuildQuery(FeatureDatabase database, int currentRow, int trajectoryStart,
