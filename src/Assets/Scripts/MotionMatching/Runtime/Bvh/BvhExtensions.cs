@@ -2,7 +2,7 @@ using Unity.Mathematics;
 
 namespace MotionMatching.Bvh
 {
-  public static class BvhExtensions
+  internal static class BvhExtensions
   {
     private const float MetersPerUnit = 0.01f;
     

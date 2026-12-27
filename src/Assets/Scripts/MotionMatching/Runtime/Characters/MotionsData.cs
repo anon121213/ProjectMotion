@@ -4,7 +4,7 @@ using UnityEngine;
 namespace MotionMatching.Characters
 {
   [Serializable]
-  public struct MotionsData
+  internal struct MotionsData
   {
     [field: SerializeField] public string Path { get; private set; }
     [field: SerializeField] public int FirstFrame { get; private set; }

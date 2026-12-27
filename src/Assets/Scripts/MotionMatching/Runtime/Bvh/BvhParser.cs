@@ -6,7 +6,7 @@ using Unity.Mathematics;
 
 namespace MotionMatching.Bvh
 {
-  public readonly struct BvhData
+  internal readonly struct BvhData
   {
     public string[] Names { get; }
     public int[] Parents { get; }
@@ -33,7 +33,7 @@ namespace MotionMatching.Bvh
     }
   }
 
-  public enum BvhChannel
+  internal enum BvhChannel
   {
     None,
     XPosition,
@@ -44,7 +44,7 @@ namespace MotionMatching.Bvh
     ZRotation
   }
 
-  public static class BvhParser
+  internal static class BvhParser
   {
     public static BvhData ParseBvh(string bvh)
     {

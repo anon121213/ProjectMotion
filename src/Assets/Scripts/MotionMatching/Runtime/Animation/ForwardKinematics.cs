@@ -3,7 +3,7 @@ using Unity.Mathematics;
 
 namespace MotionMatching.Animation
 {
-  public static class ForwardKinematics
+  internal static class ForwardKinematics
   {
     public static void ComputePose(in BvhData data, int frame, float3[] positions, quaternion[] rotations)
     {

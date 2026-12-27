@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace MotionMatching.Preview
 {
-  public sealed class SkeletonPreview : MonoBehaviour
+  internal sealed class SkeletonPreview : MonoBehaviour
   {
     private MotionMatchingCharacter _motionMatchingCharacter;
     

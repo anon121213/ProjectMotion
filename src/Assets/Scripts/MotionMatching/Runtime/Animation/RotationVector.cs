@@ -2,7 +2,7 @@ using Unity.Mathematics;
 
 namespace MotionMatching.Animation
 {
-  public static class RotationVector
+  internal static class RotationVector
   {
     public static float3 FromQuaternion(quaternion quaternion)
     {

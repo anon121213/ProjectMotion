@@ -7,7 +7,7 @@ using Unity.Mathematics;
 
 namespace MotionMatching
 {
-  public sealed class MotionMatcher : IDisposable
+  internal sealed class MotionMatcher : IDisposable
   {
     private const float SearchInterval = 0.1f;
     private const float OffsetHalfLife = 0.1f;

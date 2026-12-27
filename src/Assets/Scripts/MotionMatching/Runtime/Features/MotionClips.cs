@@ -1,6 +1,6 @@
 namespace MotionMatching.Features
 {
-  public sealed class MotionClips
+  internal sealed class MotionClips
   {
     private readonly MotionClip[] _clips;
 
@@ -43,7 +43,7 @@ namespace MotionMatching.Features
     }
   }
 
-  public readonly struct ClipData
+  internal readonly struct ClipData
   {
     public int Clip { get; }
     public int Frame { get; }

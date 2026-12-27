@@ -6,7 +6,7 @@ using Unity.Mathematics;
 
 namespace MotionMatching.Features
 {
-  public sealed class FeatureExtractor
+  internal sealed class FeatureExtractor
   {
     public const int FeaturesPerTrajectory = 4;
 

@@ -2,7 +2,7 @@ using Unity.Mathematics;
 
 namespace MotionMatching.Features
 {
-  public static class CharacterSpace
+  internal static class CharacterSpace
   {
     private static readonly float3 HipsForward = new(0, 0, 1);
     

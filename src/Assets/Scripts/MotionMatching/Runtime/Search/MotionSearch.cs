@@ -6,7 +6,7 @@ using Unity.Profiling;
 
 namespace MotionMatching.Search
 {
-  public static class MotionSearch
+  internal static class MotionSearch
   {
     private static readonly ProfilerMarker FindBestMarker = new("MotionMatching.FindBest");
     

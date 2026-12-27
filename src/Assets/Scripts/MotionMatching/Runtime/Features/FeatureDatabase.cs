@@ -4,7 +4,7 @@ using Unity.Mathematics;
 
 namespace MotionMatching.Features
 {
-  public sealed class FeatureDatabase : IDisposable
+  internal sealed class FeatureDatabase : IDisposable
   {
     private const float MinDeviation = 0.001f;
 

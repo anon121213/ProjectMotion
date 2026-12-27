@@ -2,7 +2,7 @@ using MotionMatching.Bvh;
 
 namespace MotionMatching.Features
 {
-  public readonly struct MotionClip
+  internal readonly struct MotionClip
   {
     public BvhData Data { get; }
     public int FirstFrame { get; }

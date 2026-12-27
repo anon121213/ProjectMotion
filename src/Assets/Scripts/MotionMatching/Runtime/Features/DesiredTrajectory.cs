@@ -3,7 +3,7 @@ using Unity.Mathematics;
 
 namespace MotionMatching.Features
 {
-  public static class DesiredTrajectory
+  internal static class DesiredTrajectory
   {
     private const int FeaturesCount = FeatureExtractor.FeaturesPerTrajectory;
     

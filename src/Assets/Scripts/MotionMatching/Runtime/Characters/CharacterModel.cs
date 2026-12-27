@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace MotionMatching.Characters
 {
-  public sealed class CharacterModel : MonoBehaviour
+  internal sealed class CharacterModel : MonoBehaviour
   {
     [Serializable]
     private struct JointBone
