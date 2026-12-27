@@ -23,7 +23,9 @@ namespace MotionMatching
     private readonly float3[] _positions;
     private readonly float3[] _previousPositions;
     private readonly float3[] _screenPositions;
-    private readonly quaternion[] _differences;
+    private readonly float3[] _differences;
+    private readonly float3[] _differenceSpeeds;
+    private readonly float3[] _screenSpeeds;
     private readonly quaternion[] _rotations;
     private readonly quaternion[] _previousRotations;
     private readonly quaternion[] _screenRotations;
@@ -41,6 +43,8 @@ namespace MotionMatching
     private float _time;
     private float _screenHeight;
     private float _heightDifference;
+    private float _heightDifferenceSpeed;
+    private float _screenHeightSpeed;
     private float _clock;
     private int _firstFrame;
     private int _lastFrame;
@@ -75,10 +79,12 @@ namespace MotionMatching
 
       _positions = new float3[_bvhData.Parents.Length];
       _previousPositions = new float3[_bvhData.Parents.Length];
+      _screenPositions = new float3[_bvhData.Parents.Length];
+      _differences = new float3[_bvhData.Parents.Length];
+      _differenceSpeeds = new float3[_bvhData.Parents.Length];
+      _screenSpeeds = new float3[_bvhData.Parents.Length];
       _rotations = new quaternion[_bvhData.Parents.Length];
       _previousRotations = new quaternion[_bvhData.Parents.Length];
-      _screenPositions = new float3[_bvhData.Parents.Length];
-      _differences = new quaternion[_bvhData.Parents.Length];
       _screenRotations = new quaternion[_bvhData.Parents.Length];
       _screenWorldRotations = new quaternion[_bvhData.Parents.Length];
       _trajectory = new float[_trajectoryTimes.Length * FeatureExtractor.FeaturesPerTrajectory];
@@ -94,9 +100,6 @@ namespace MotionMatching
       _query = new float[_extractors[0].FeaturesCount];
       _playedAt = new float[_featureDatabase.RowCount];
 
-      for (var i = 0; i < _differences.Length; i++) 
-        _differences[i] = quaternion.identity;
-      
       for (var i = 0; i < _screenRotations.Length; i++)
         _screenRotations[i] = quaternion.identity;
 
@@ -111,8 +114,9 @@ namespace MotionMatching
       AdvanceClip(deltaTime);
       RememberPlayed(deltaTime);
       
-      var clipHeading = ReadClipPose(_currentFrame);
-      
+      var clipHeading = ReadClipPose(_currentFrame, _positions, _rotations);
+      ReadClipPose(_currentFrame - 1, _previousPositions, _previousRotations);
+        
       SmoothPose(deltaTime);
       
       _extractor.Extract(_currentFrame, _features);
@@ -151,17 +155,17 @@ namespace MotionMatching
 
     private void SmoothPose(float deltaTime)
     {
-      var keep = math.pow(0.5f, deltaTime / OffsetHalfLife);
-      
       for (var i = 0; i < _rotations.Length; i++)
       {
         var clip = _rotations[i];
-        _differences[i] = math.slerp(quaternion.identity, _differences[i], keep);
-        _screenRotations[i] = math.mul(_differences[i], clip);
+        DampJointDifference(i, deltaTime);
+        _screenSpeeds[i] = _differenceSpeeds[i] + GetClipJointSpeed(i);
+        _screenRotations[i] = math.mul(RotationVector.ToQuaternion(_differences[i]), clip);
         _rotations[i] = _screenRotations[i];
       }
-      
-      _heightDifference *= keep;
+
+      DampHeightDifference(deltaTime);
+      _screenHeightSpeed = _heightDifferenceSpeed + GetClipHeightSpeed();
       _positions[_hipsIndex].y += _heightDifference;
       _screenHeight = _positions[_hipsIndex].y;
 
@@ -242,22 +246,27 @@ namespace MotionMatching
     
     private void StartTransition(int frame)
     {
-      ReadClipPose(frame);
+      ReadClipPose(frame, _positions, _rotations);
+      ReadClipPose(frame - 1, _previousPositions, _previousRotations);
 
-      for (var i = 0; i < _rotations.Length; i++) 
-        _differences[i] = math.mul(_screenRotations[i], math.inverse(_rotations[i]));
+      for (var i = 0; i < _rotations.Length; i++)
+      {
+        _differenceSpeeds[i] = _screenSpeeds[i] - GetClipJointSpeed(i);
+        _differences[i] = RotationVector.FromQuaternion(math.mul(_screenRotations[i], math.inverse(_rotations[i])));
+      } 
       
       _heightDifference = _screenHeight - _positions[_hipsIndex].y;
+      _heightDifferenceSpeed = _screenHeightSpeed - GetClipHeightSpeed();
     }
     
-    private quaternion ReadClipPose(int frame)
+    private quaternion ReadClipPose(int frame, float3[] positions, quaternion[] rotations)
     {
-      ForwardKinematics.ReadLocalPose(_bvhData, frame, _positions, _rotations);
+      ForwardKinematics.ReadLocalPose(_bvhData, frame, positions, rotations);
       
-      var clipHeading = CharacterSpace.GetHeading(_rotations[_hipsIndex]);
-      _rotations[_hipsIndex] = math.mul(math.inverse(clipHeading), _rotations[_hipsIndex]);
-      _positions[_hipsIndex].x = 0;
-      _positions[_hipsIndex].z = 0;
+      var clipHeading = CharacterSpace.GetHeading(rotations[_hipsIndex]);
+      rotations[_hipsIndex] = math.mul(math.inverse(clipHeading), rotations[_hipsIndex]);
+      positions[_hipsIndex].x = 0;
+      positions[_hipsIndex].z = 0;
 
       return clipHeading;
     }
@@ -267,10 +276,41 @@ namespace MotionMatching
       _clock += deltaTime;
       var startFrame = math.max(_currentFrame - (int)math.round(SkipFrameTimeDifference / _bvhData.FrameTime), _firstFrame);
 
-      for (var frame = startFrame; frame <= _currentFrame; frame++)
-      {
+      for (var frame = startFrame; frame <= _currentFrame; frame++) 
         _playedAt[_motionClips.GetRow(_clipIndex, frame)] = _clock;
-      }
+    }
+
+    private void DampHeightDifference(float deltaTime)
+    {
+      const float force = 2 * math.LN2 / OffsetHalfLife;
+      var remainder = math.exp(-force * deltaTime);
+      var impulse = _heightDifferenceSpeed + _heightDifference * force;
+
+      _heightDifference = remainder * (_heightDifference + impulse * deltaTime);
+      _heightDifferenceSpeed = remainder * (_heightDifferenceSpeed - impulse * force * deltaTime);
+    }
+
+    private void DampJointDifference(int joint, float deltaTime)
+    {
+      const float force = 2 * math.LN2 / OffsetHalfLife;
+      var remainder = math.exp(-force * deltaTime);
+      var impulse = _differenceSpeeds[joint] + _differences[joint] * force;
+
+      _differences[joint] = remainder * (_differences[joint] + impulse * deltaTime);
+      _differenceSpeeds[joint] = remainder * (_differenceSpeeds[joint] - impulse * force * deltaTime);
+    }
+
+    private float GetClipHeightSpeed()
+    {
+      var hipsHeight = _positions[_hipsIndex].y;
+      return (hipsHeight - _previousPositions[_hipsIndex].y) / _bvhData.FrameTime;
+    }
+
+    private float3 GetClipJointSpeed(int joint)
+    {
+      var difference = math.mul(_rotations[joint], math.inverse(_previousRotations[joint]));
+      var converted = RotationVector.FromQuaternion(difference);
+      return converted / _bvhData.FrameTime;
     }
 
     public void Dispose() => 

@@ -18,8 +18,8 @@ namespace MotionMatching.Tests
     private const float DeltaTime = 0.05f;
 
     // For clips with 0.01 s per frame: the frame is about to end, and one more moment ends it.
-    private const float AlmostTwoFrames = 0.01996f;
-    private const float AlmostFiveFrames = 0.04996f;
+    private const float AlmostFourFrames = 0.03996f;
+    private const float AlmostSixFrames = 0.05996f;
     private const float Moment = 0.00005f;
 
     private static readonly float2 NoStick = float2.zero;
@@ -28,6 +28,10 @@ namespace MotionMatching.Tests
     private const int Hips = 0;
     private const int Front = 1;
     private const int Right = 2;
+
+    // Joints of ArmClip.
+    private const int Elbow = 1;
+    private const int Hand = 2;
 
     // ---------- Pose ----------
 
@@ -197,27 +201,31 @@ namespace MotionMatching.Tests
 
     // ---------- Smooth transitions ----------
 
+    // At a rewind the difference between the screen and the clip is measured, and so is its speed.
+    // Then the difference moves like a door with a closer: the speed is slowed down, and the difference is pulled to zero.
+    // The expected numbers are (difference + (speed + y * difference) * time) * e ^ (-y * time), y = 2 * ln 2 / 0.1.
+
     // The clip goes from 2 m back to 1 m in one update, the screen must not.
     // The update is so short that the difference has no time to melt.
     [Test]
     public void Update_ClipRewound_PoseStaysOnTheScreen()
     {
-      MotionMatcher matcher = Matcher(Clip(0.01f, 10, LastFrameIsHigher), 3, 7);
+      MotionMatcher matcher = Matcher(Clip(0.01f, 10, LastFramesAreHigher), 3, 8);
 
-      matcher.Update(AlmostFiveFrames, NoStick, quaternion.identity);
+      matcher.Update(AlmostSixFrames, NoStick, quaternion.identity);
       Assert.AreEqual(2f, matcher.Positions[0].y, Tolerance, "the last frame");
 
       matcher.Update(Moment, NoStick, quaternion.identity);
       Assert.AreEqual(2f, matcher.Positions[0].y, 0.001f, "the clip is at the start again");
     }
 
-    // The difference is 1 m, and every 0.1 s it gets two times smaller: 0.5 ^ (time / 0.1).
-    [TestCase(0.01f, 1.93303f)]
-    [TestCase(0.02f, 1.87055f)]
-    [TestCase(0.036f, 1.77916f)]
+    // The difference is 1 m. The hips stand still on the screen and in the clip, so it has no speed and only melts.
+    [TestCase(0.01f, 1.99123f)]
+    [TestCase(0.02f, 1.96798f)]
+    [TestCase(0.036f, 1.91008f)]
     public void Update_AfterRewind_DifferenceMelts(float deltaTime, float expectedHeight)
     {
-      MotionMatcher matcher = AtTheLastFrame();
+      MotionMatcher matcher = AtTheLastFrame(LastFramesAreHigher);
 
       matcher.Update(deltaTime, NoStick, quaternion.identity);
 
@@ -227,8 +235,8 @@ namespace MotionMatching.Tests
     [Test]
     public void Update_AfterRewind_MeltsTheSameAtAnyFrameRate()
     {
-      MotionMatcher slow = AtTheLastFrame();
-      MotionMatcher fast = AtTheLastFrame();
+      MotionMatcher slow = AtTheLastFrame(LastFramesAreHigher);
+      MotionMatcher fast = AtTheLastFrame(LastFramesAreHigher);
 
       slow.Update(0.036f, NoStick, quaternion.identity);
       for (int i = 0; i < 4; i++)
@@ -237,30 +245,88 @@ namespace MotionMatching.Tests
       Assert.AreEqual(slow.Positions[0].y, fast.Positions[0].y, Tolerance);
     }
 
-    // The hips lean 30 degrees forward in the last frame and stand straight in the others.
-    // 0.02 s after the rewind 87% of the lean is left, 26.1 degrees. The other two joints have nothing to smooth.
+    // On the screen the hips go up, 1 m/s. In the found frame they stand, go up at the same speed or go down.
+    // The more the clip disagrees with the screen, the longer the hips fly on.
+    [TestCase(0f, 1.98314f)]
+    [TestCase(1f, 1.96798f)]
+    [TestCase(-1f, 1.99830f)]
+    public void Update_AfterRewind_HipsKeepTheirSpeed(float clipSpeed, float expectedHeight)
+    {
+      MotionMatcher matcher = AtTheLastFrame(RisesAtTheEnd(clipSpeed));
+
+      matcher.Update(0.02f, NoStick, quaternion.identity);
+
+      Assert.AreEqual(expectedHeight, matcher.Positions[0].y, Tolerance);
+    }
+
+    // The game draws four times during one frame of the clip, so on the screen the pose stands and then jumps.
+    // The speed must come from the clip, not from what has changed since the previous update.
+    [Test]
+    public void Update_AfterRewind_SpeedDoesNotDependOnTheFrameRate()
+    {
+      MotionMatcher matcher = Matcher(Clip(0.01f, 10, RisesAtTheEnd(0f)), 3, 8);
+
+      for (int i = 0; i < 22; i++)
+        matcher.Update(0.0025f, NoStick, quaternion.identity);
+      matcher.Update(0.02f, NoStick, quaternion.identity);
+
+      Assert.AreEqual(1.98314f, matcher.Positions[0].y, Tolerance);
+    }
+
+    // The hips lean 30 degrees forward in the last frames and stand straight in the others.
+    // 0.02 s after the rewind 29.04 degrees are left. The other two joints have nothing to smooth.
     [Test]
     public void Update_AfterRewind_EveryJointHasItsOwnDifference()
     {
-      MotionMatcher matcher = Matcher(RotatedClip(0.01f, 10, frame => new float3(frame < 7 ? 0f : 30f, 0f, 0f)), 3, 7);
+      MotionMatcher matcher = Matcher(RotatedClip(0.01f, 10, frame => new float3(frame < 7 ? 0f : 30f, 0f, 0f)), 3, 8);
 
-      matcher.Update(0.045f, NoStick, quaternion.identity);
+      matcher.Update(0.055f, NoStick, quaternion.identity);
       AssertEqual(new float3(0f, -0.1f, 0.173205f), matcher.Positions[Front], "front in the last frame");
 
       matcher.Update(0.02f, NoStick, quaternion.identity);
 
       AssertEqual(float3.zero, matcher.Positions[Hips], "hips");
-      AssertEqual(new float3(0f, -0.088040f, 0.179580f), matcher.Positions[Front], "front");
+      AssertEqual(new float3(0f, -0.097082f, 0.174857f), matcher.Positions[Front], "front");
       AssertEqual(new float3(0.2f, 0f, 0f), matcher.Positions[Right], "right");
+    }
+
+    // The same three cases as for the height, but now the hips lean forward, 100 degrees per second.
+    // After 0.02 s it is 30.56, 29.04 and 32.07 degrees.
+    [TestCase(0f, -0.101674f, 0.172228f)]
+    [TestCase(100f, -0.097082f, 0.174857f)]
+    [TestCase(-100f, -0.106194f, 0.169478f)]
+    public void Update_AfterRewind_JointKeepsItsSpeed(float clipSpeed, float expectedY, float expectedZ)
+    {
+      MotionMatcher matcher = Matcher(RotatedClip(0.01f, 10, frame => new float3(LeansAtTheEnd(frame, clipSpeed), 0f, 0f)), 3, 8);
+
+      matcher.Update(0.055f, NoStick, quaternion.identity);
+      matcher.Update(0.02f, NoStick, quaternion.identity);
+
+      AssertEqual(new float3(0f, expectedY, expectedZ), matcher.Positions[Front], "front");
+    }
+
+    // The hips stand still, and only the elbow turns: 100 degrees per second to the right, while the arm points down.
+    // The found frame turns to the left at the same speed. The arm must fly on around the same vertical axis:
+    // 32.07 degrees to the right, and it still points down.
+    [Test]
+    public void Update_AfterRewind_ElbowKeepsItsOwnSpeed()
+    {
+      MotionMatcher matcher = Matcher(ArmClip(0.01f, 10, frame => new float2(60f, LeansAtTheEnd(frame, -100f))), 3, 8);
+
+      matcher.Update(0.055f, NoStick, quaternion.identity);
+      matcher.Update(0.02f, NoStick, quaternion.identity);
+
+      AssertEqual(new float3(0f, 0f, 0.2f), matcher.Positions[Elbow], "elbow");
+      AssertEqual(new float3(0.053097f, -0.173205f, 0.284739f), matcher.Positions[Hand], "hand");
     }
 
     // The screen leans to the side, the clip leans forward. Around different axes the order of the rotations matters.
     [Test]
     public void Update_ClipRewoundToAnotherLean_PoseStaysOnTheScreen()
     {
-      MotionMatcher matcher = Matcher(RotatedClip(0.01f, 10, frame => frame < 7 ? new float3(40f, 0f, 0f) : new float3(0f, 0f, 30f)), 3, 7);
+      MotionMatcher matcher = Matcher(RotatedClip(0.01f, 10, frame => frame < 7 ? new float3(40f, 0f, 0f) : new float3(0f, 0f, 30f)), 3, 8);
 
-      matcher.Update(AlmostFiveFrames, NoStick, quaternion.identity);
+      matcher.Update(AlmostSixFrames, NoStick, quaternion.identity);
       float3[] lastFrame = matcher.Positions.ToArray();
       AssertEqual(new float3(0.173205f, 0.1f, 0f), lastFrame[Right], "right in the last frame");
 
@@ -299,19 +365,39 @@ namespace MotionMatching.Tests
     }
 
     // The clip is rewound for the second time while the first difference has not melted yet.
-    // The new one is measured from the screen, not from the clip: the screen says 2.8 m, the clip only 2 m.
+    // The new one is measured from the screen, not from the clip: the screen says 2.85 m, the clip only 2 m.
+    // The hips are already on their way down, and the second rewind must not stop them.
     [Test]
     public void Update_RewoundTwice_PoseStaysOnTheScreen()
     {
-      MotionMatcher matcher = Matcher(Clip(0.01f, 10, frame => new float4(0f, frame < 4 ? 1f : 2f, 0f, 0f)), 3, 4);
+      MotionMatcher matcher = Matcher(Clip(0.01f, 10, frame => new float4(0f, frame < 5 ? 1f : 2f, 0f, 0f)), 3, 6);
 
-      matcher.Update(0.015f, NoStick, quaternion.identity);
+      matcher.Update(0.035f, NoStick, quaternion.identity);
       matcher.Update(0.01f, NoStick, quaternion.identity);
-      matcher.Update(AlmostTwoFrames, NoStick, quaternion.identity);
-      Assert.AreEqual(2.81248f, matcher.Positions[0].y, Tolerance, "2 m of the clip and what is left of 1 m");
+      matcher.Update(AlmostFourFrames, NoStick, quaternion.identity);
+      Assert.AreEqual(2.84677f, matcher.Positions[0].y, Tolerance, "2 m of the clip and what is left of 1 m");
 
       matcher.Update(Moment, NoStick, quaternion.identity);
-      Assert.AreEqual(2.81248f, matcher.Positions[0].y, 0.001f, "the clip is at the start for the second time");
+      Assert.AreEqual(2.84677f, matcher.Positions[0].y, 0.001f, "the clip is at the start for the second time");
+
+      matcher.Update(0.006f, NoStick, quaternion.identity);
+      Assert.AreEqual(2.81390f, matcher.Positions[0].y, Tolerance, "the hips still go down at the same speed");
+    }
+
+    // The same for a joint: the hips lean 30 degrees in the last frames, and on the screen it is 55.4 degrees.
+    [Test]
+    public void Update_RewoundTwice_JointGoesOnAtTheSameSpeed()
+    {
+      MotionMatcher matcher = Matcher(RotatedClip(0.01f, 10, frame => new float3(frame < 5 ? 0f : 30f, 0f, 0f)), 3, 6);
+
+      matcher.Update(0.035f, NoStick, quaternion.identity);
+      matcher.Update(0.01f, NoStick, quaternion.identity);
+      matcher.Update(AlmostFourFrames, NoStick, quaternion.identity);
+      AssertEqual(new float3(0f, -0.164633f, 0.113560f), matcher.Positions[Front], "30 degrees of the clip and what is left of 30");
+
+      matcher.Update(Moment, NoStick, quaternion.identity);
+      matcher.Update(0.006f, NoStick, quaternion.identity);
+      AssertEqual(new float3(0f, -0.162655f, 0.116376f), matcher.Positions[Front], "it still goes down at the same speed");
     }
 
     // The same, but now it is the search that rewinds the clip: from the walk at 1 m to the run at 2 m.
@@ -613,16 +699,25 @@ namespace MotionMatching.Tests
 
     // ---------- Helpers ----------
 
-    // The screen shows the last useful frame, 2 m. The next update rewinds the clip to the start, 1 m.
-    private static MotionMatcher AtTheLastFrame()
+    // Useful frames are 3..8. The screen shows the last one, and the next update rewinds the clip to the start.
+    private static MotionMatcher AtTheLastFrame(Func<int, float4> hips)
     {
-      MotionMatcher matcher = Matcher(Clip(0.01f, 10, LastFrameIsHigher), 3, 7);
-      matcher.Update(0.045f, NoStick, quaternion.identity);
+      MotionMatcher matcher = Matcher(Clip(0.01f, 10, hips), 3, 8);
+      matcher.Update(0.055f, NoStick, quaternion.identity);
       return matcher;
     }
 
-    // Frames 3..6 are at 1 m, the last useful frame 7 is at 2 m. Frames 0..2 are not useful and must not be seen.
-    private static float4 LastFrameIsHigher(int frame) => new float4(0f, frame < 3 ? 5f : frame < 7 ? 1f : 2f, 0f, 0f);
+    // The clip starts at 1 m and ends at 2 m, and at both ends the hips stand still.
+    // The frame before the first useful one is never seen, but the speed of the first one is measured from it.
+    private static float4 LastFramesAreHigher(int frame) => new float4(0f, frame < 2 ? 5f : frame < 7 ? 1f : 2f, 0f, 0f);
+
+    // Frame 3 is at 1 m, the last useful frame 8 is at 2 m, and it has come there from 1.99 m, so it is 1 m/s.
+    private static Func<int, float4> RisesAtTheEnd(float startSpeed) => frame =>
+      new float4(0f, frame < 7 ? 1f + (frame - 3) * 0.01f * startSpeed : 2f + (frame - 8) * 0.01f, 0f, 0f);
+
+    // The same in degrees: 0 in frame 3, 30 in frame 8, and there it is 100 degrees per second.
+    private static float LeansAtTheEnd(int frame, float startSpeed) =>
+      frame < 7 ? (frame - 3) * 0.01f * startSpeed : 30f + (frame - 8);
 
     private static float4 WalkForward(int frame) => new float4(0f, 1f, frame * 0.1f, 0f);
 
@@ -634,14 +729,14 @@ namespace MotionMatching.Tests
     private static float4 WalkThenRun(int frame) =>
       new float4(0f, 1f, frame < 30 ? frame * 0.1f : 3f + (frame - 30) * 0.3f, 0f);
 
-    // Useful frames are 5..120.
+    // Useful frames are 5..120. Frame 4 is at the same height, the speed of the first useful frame is measured from it.
     private static MotionClip WalkFile() =>
-      new MotionClip(Clip(0.1f, 130, frame => new float4(0f, frame < 5 || frame > 120 ? 9f : 1f, frame * 0.1f, 0f)), 5, 120);
+      new MotionClip(Clip(0.1f, 130, frame => new float4(0f, frame < 4 || frame > 120 ? 9f : 1f, frame * 0.1f, 0f)), 5, 120);
 
     // Useful frames are 20..100, so with the borders of the walk the clip would leave them on both sides.
     // One frame is two times shorter than in the walk.
     private static MotionClip RunFile() =>
-      new MotionClip(Clip(0.05f, 130, frame => new float4(0f, frame < 20 || frame > 100 ? 9f : 2f, frame * 0.15f, 0f)), 20, 100);
+      new MotionClip(Clip(0.05f, 130, frame => new float4(0f, frame < 19 || frame > 100 ? 9f : 2f, frame * 0.15f, 0f)), 20, 100);
 
     // The clip itself has no jumps: the hips rise 10 cm per frame before the run.
     private static float4 LowWalkThenHighRun(int frame) =>
@@ -690,6 +785,28 @@ namespace MotionMatching.Tests
         new[] { 0, 3, 3 },
         new[] { 3, 0, 0 },
         new[] { BvhChannel.YRotation, BvhChannel.XRotation, BvhChannel.ZRotation },
+        frameCount, frameTime, motion);
+    }
+
+    // An arm: the hips stand still, the elbow is 0.2 m in front of them, and the hand is 0.2 m further.
+    // For every frame the function returns how much the elbow bends down and how much it turns to the right, in degrees.
+    private static BvhData ArmClip(float frameTime, int frameCount, Func<int, float2> elbowDegrees)
+    {
+      var motion = new float[frameCount * 2];
+      for (int frame = 0; frame < frameCount; frame++)
+      {
+        float2 degrees = elbowDegrees(frame);
+        motion[frame * 2] = degrees.y;
+        motion[frame * 2 + 1] = degrees.x;
+      }
+
+      return new BvhData(
+        new[] { "Hips", "Elbow", "Hand" },
+        new[] { -1, 0, 1 },
+        new[] { float3.zero, new float3(0f, 0f, 0.2f), new float3(0f, 0f, 0.2f) },
+        new[] { 0, 0, 2 },
+        new[] { 0, 2, 0 },
+        new[] { BvhChannel.YRotation, BvhChannel.XRotation },
         frameCount, frameTime, motion);
     }
 
