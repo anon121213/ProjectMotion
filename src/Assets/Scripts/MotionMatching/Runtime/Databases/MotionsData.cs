@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace MotionMatching.Characters
+namespace MotionMatching.Databases
 {
   [Serializable]
   internal struct MotionsData

@@ -71,30 +71,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3e5a5106da04412599eb75bec103e6b3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MM.Runtime::MotionMatching.Characters.MotionMatchingCharacter
-  _motionsData:
-  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FW.bvh
-    <FirstFrame>k__BackingField: 327
-    <LastFrame>k__BackingField: 7445
-  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FR.bvh
-    <FirstFrame>k__BackingField: 357
-    <LastFrame>k__BackingField: 4227
-  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_ID.bvh
-    <FirstFrame>k__BackingField: 655
-    <LastFrame>k__BackingField: 1555
-  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_TR1.bvh
-    <FirstFrame>k__BackingField: 304
-    <LastFrame>k__BackingField: 6775
-  _jointNames:
-  - LeftAnkle
-  - RightAnkle
-  - LeftWrist
-  - RightWrist
-  _hipsName: Hips
-  _trajectoryTimes:
-  - 0.2
-  - 0.4
-  - 0.6
   _model: {fileID: 4981487970824150901}
+  _config: {fileID: 11400000, guid: 56b3957c897804c3399df0b954a20652, type: 2}
 --- !u!1001 &2083461311740519232
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using MotionMatching.Bvh;
+using MotionMatching.Databases;
 using MotionMatching.Features;
 using Unity.Mathematics;
 using UnityEngine;
@@ -9,17 +10,16 @@ namespace MotionMatching.Characters
 {
   public sealed class MotionMatchingCharacter : MonoBehaviour
   {
-    [SerializeField] private MotionsData[] _motionsData;
-    [SerializeField] private string[] _jointNames = { "LeftAnkle", "RightAnkle" };
-    [SerializeField] private string _hipsName = "Hips";
-    [SerializeField] private float[] _trajectoryTimes = {0.2f, 0.4f, 0.6f};
     [SerializeField] private CharacterModel _model;
+    [SerializeField] private MMCharacterConfig _config;
 
     private MotionMatcher _motionMatcher;
+    private MotionDatabase _database;
+    
     internal BvhData BvhData { get; private set; }
     internal quaternion RootHeading { get; private set; } = quaternion.identity;
     internal float3 RootPosition { get; private set; }
-    internal ReadOnlySpan<float> TrajectoryTimes => _trajectoryTimes;
+    internal ReadOnlySpan<float> TrajectoryTimes => _config.TrajectoryTimes;
     internal ReadOnlySpan<float3> Positions => _motionMatcher.Positions;
     internal ReadOnlySpan<float> FoundTrajectory => _motionMatcher.FoundTrajectory;
     internal ReadOnlySpan<float> StickTrajectory => _motionMatcher.StickTrajectory;
@@ -28,16 +28,16 @@ namespace MotionMatching.Characters
     
     public void Initialize()
     {
-      var clips = new MotionClip[_motionsData.Length];
+      var clips = new MotionClip[_config.MotionData.Length];
 
-      for (var i = 0; i < _motionsData.Length; i++)
+      for (var i = 0; i < _config.MotionData.Length; i++)
       {
-        var text = File.ReadAllText(_motionsData[i].Path);
+        var text = File.ReadAllText(_config.MotionData[i].Path);
         BvhData = BvhParser.ParseBvh(text).ToUnityInPlace();
-        clips[i] = new MotionClip(BvhData, _motionsData[i].FirstFrame, _motionsData[i].LastFrame);
+        clips[i] = new MotionClip(BvhData, _config.MotionData[i].FirstFrame, _config.MotionData[i].LastFrame);
       }
-
-      _motionMatcher = new MotionMatcher(clips, _trajectoryTimes, _jointNames, _hipsName);
+      _database = new MotionDatabase(clips, _config.JointNames, _config.HipsName, _config.TrajectoryTimes);
+      _motionMatcher = new MotionMatcher(_database);
       _model.Initialize(BvhData.Names);
     }
 
@@ -53,6 +53,6 @@ namespace MotionMatching.Characters
     }
 
     private void OnDestroy() => 
-      _motionMatcher.Dispose();
+      _database?.Dispose();
   }
 }

@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f76553c8e567e4b888290e52bd73c39e, type: 3}
+  m_Name: MMBaseCharacterConfig
+  m_EditorClassIdentifier: MM.Runtime::MotionMatching.Databases.MotionMatchingConfig
+  <MotionData>k__BackingField:
+  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FW.bvh
+    <FirstFrame>k__BackingField: 327
+    <LastFrame>k__BackingField: 7445
+  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FR.bvh
+    <FirstFrame>k__BackingField: 357
+    <LastFrame>k__BackingField: 4227
+  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_ID.bvh
+    <FirstFrame>k__BackingField: 655
+    <LastFrame>k__BackingField: 1555
+  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_TR1.bvh
+    <FirstFrame>k__BackingField: 304
+    <LastFrame>k__BackingField: 6775
+  <HipsName>k__BackingField: Hips
+  <JointNames>k__BackingField:
+  - LeftAnkle
+  - RightAnkle
+  - LeftWrist
+  - RightWrist
+  <TrajectoryTimes>k__BackingField:
+  - 0.2
+  - 0.4
+  - 0.6
