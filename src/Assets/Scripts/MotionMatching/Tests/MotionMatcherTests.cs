@@ -159,17 +159,58 @@ namespace MotionMatching.Tests
 
     // ---------- Playback ----------
 
-    // The height of the hips is the number of the frame.
-    [TestCase(0.005f, 3)]
-    [TestCase(0.025f, 5)]
-    [TestCase(0.085f, 11)]
-    public void Update_PlaysTheClipAtItsOwnSpeed(float deltaTime, int expectedFrame)
+    // The height of the hips is the number of the frame. Between two frames it is between two numbers.
+    [TestCase(0.005f, 3.5f)]
+    [TestCase(0.025f, 5.5f)]
+    [TestCase(0.0825f, 11.25f)]
+    public void Update_PlaysTheClipAtItsOwnSpeed(float deltaTime, float expectedFrame)
     {
       MotionMatcher matcher = Matcher(Clip(0.01f, 20, HeightIsFrame), 3, 19);
 
       matcher.Update(deltaTime, NoStick, quaternion.identity);
 
       Assert.AreEqual(expectedFrame, matcher.Positions[0].y, Tolerance);
+    }
+
+    // The game draws four times during one frame of the clip. The pose must move every time by a quarter of the way,
+    // not stand for three updates and then jump.
+    [Test]
+    public void Update_GameIsFasterThanTheClip_PoseMovesInEveryUpdate()
+    {
+      MotionMatcher matcher = Matcher(Clip(0.01f, 20, HeightIsFrame), 3, 19);
+
+      for (int i = 1; i <= 30; i++)
+      {
+        matcher.Update(0.0025f, NoStick, quaternion.identity);
+        Assert.AreEqual(3f + i * 0.25f, matcher.Positions[0].y, 0.001f, $"update {i}");
+      }
+    }
+
+    // The same for the joints: the hips lean 10 degrees more in every frame.
+    [TestCase(0.025f, 12.5f)]
+    [TestCase(0.05f, 15f)]
+    [TestCase(0.175f, 27.5f)]
+    public void Update_BetweenTwoFrames_JointsAreBetweenThem(float deltaTime, float expectedDegrees)
+    {
+      MotionMatcher matcher = Matcher(RotatedClip(0.1f, 6, frame => new float3(frame * 10f, 0f, 0f)), 1, 5);
+
+      matcher.Update(deltaTime, NoStick, quaternion.identity);
+
+      float lean = math.radians(expectedDegrees);
+      AssertEqual(new float3(0f, -0.2f * math.sin(lean), 0.2f * math.cos(lean)), matcher.Positions[Front], "front");
+    }
+
+    // Frame 7 is the last one in the file, there is nothing after it, so the pose stands until the clip starts again.
+    [Test]
+    public void Update_LastFrame_PoseStands()
+    {
+      MotionMatcher matcher = Matcher(Clip(0.01f, 8, HeightIsFrame), 3, 7);
+
+      matcher.Update(0.042f, NoStick, quaternion.identity);
+      Assert.AreEqual(7f, matcher.Positions[0].y, Tolerance);
+
+      matcher.Update(0.005f, NoStick, quaternion.identity);
+      Assert.AreEqual(7f, matcher.Positions[0].y, Tolerance);
     }
 
     // The pose is smoothed after a rewind, the speed is not, so here the speed tells the number of the frame.
@@ -247,26 +288,29 @@ namespace MotionMatching.Tests
 
     // On the screen the hips go up, 1 m/s. In the found frame they stand, go up at the same speed or go down.
     // The more the clip disagrees with the screen, the longer the hips fly on.
+    // The second update is so long that it goes over the end of the clip.
     [TestCase(0f, 1.98314f)]
     [TestCase(1f, 1.96798f)]
     [TestCase(-1f, 1.99830f)]
     public void Update_AfterRewind_HipsKeepTheirSpeed(float clipSpeed, float expectedHeight)
     {
-      MotionMatcher matcher = AtTheLastFrame(RisesAtTheEnd(clipSpeed));
+      MotionMatcher matcher = Matcher(Clip(0.01f, 10, RisesAtTheEnd(clipSpeed)), 3, 8);
+
+      matcher.Update(0.045f, NoStick, quaternion.identity);
+      Assert.AreEqual(2f, matcher.Positions[0].y, Tolerance, "between the last two frames");
 
       matcher.Update(0.02f, NoStick, quaternion.identity);
 
       Assert.AreEqual(expectedHeight, matcher.Positions[0].y, Tolerance);
     }
 
-    // The game draws four times during one frame of the clip, so on the screen the pose stands and then jumps.
-    // The speed must come from the clip, not from what has changed since the previous update.
+    // The same as the first case, but the game has come to this place in 18 short updates.
     [Test]
     public void Update_AfterRewind_SpeedDoesNotDependOnTheFrameRate()
     {
       MotionMatcher matcher = Matcher(Clip(0.01f, 10, RisesAtTheEnd(0f)), 3, 8);
 
-      for (int i = 0; i < 22; i++)
+      for (int i = 0; i < 18; i++)
         matcher.Update(0.0025f, NoStick, quaternion.identity);
       matcher.Update(0.02f, NoStick, quaternion.identity);
 
@@ -299,7 +343,7 @@ namespace MotionMatching.Tests
     {
       MotionMatcher matcher = Matcher(RotatedClip(0.01f, 10, frame => new float3(LeansAtTheEnd(frame, clipSpeed), 0f, 0f)), 3, 8);
 
-      matcher.Update(0.055f, NoStick, quaternion.identity);
+      matcher.Update(0.045f, NoStick, quaternion.identity);
       matcher.Update(0.02f, NoStick, quaternion.identity);
 
       AssertEqual(new float3(0f, expectedY, expectedZ), matcher.Positions[Front], "front");
@@ -313,7 +357,7 @@ namespace MotionMatching.Tests
     {
       MotionMatcher matcher = Matcher(ArmClip(0.01f, 10, frame => new float2(60f, LeansAtTheEnd(frame, -100f))), 3, 8);
 
-      matcher.Update(0.055f, NoStick, quaternion.identity);
+      matcher.Update(0.045f, NoStick, quaternion.identity);
       matcher.Update(0.02f, NoStick, quaternion.identity);
 
       AssertEqual(new float3(0f, 0f, 0.2f), matcher.Positions[Elbow], "elbow");
@@ -420,6 +464,25 @@ namespace MotionMatching.Tests
       }
 
       Assert.AreEqual(2f, previous, 0.01f, "it ends with the run");
+    }
+
+    // The fastest frame is the last useful one, and the stick asks for even more, so the search finds it. After it the hips are at 9 m.
+    // Nothing of that may get to the screen, neither the pose nor the speed on the way to it.
+    [Test]
+    public void Update_SearchFindsTheLastFrame_DoesNotLookBehindIt()
+    {
+      const float deltaTime = 0.03f;
+      MotionMatcher matcher = Matcher(Clip(0.1f, 40, frame => SpeedIsFrame(frame) + new float4(0f, frame > 30 ? 8f : 0f, 0f, 0f)), 5, 30, 0.2f);
+      float fastest = 0f;
+
+      for (int i = 0; i < 20; i++)
+      {
+        matcher.Update(deltaTime, new float2(0f, 10f), quaternion.identity);
+        Assert.AreEqual(1f, matcher.Positions[0].y, Tolerance, $"update {i}");
+        fastest = math.max(fastest, matcher.DeltaPosition.z / deltaTime);
+      }
+
+      Assert.AreEqual(3f, fastest, SpeedTolerance, "the last useful frame has played");
     }
 
     // The hips rise in every frame, and every frame has its own speed, so the search finds the frame that already plays.
@@ -673,12 +736,14 @@ namespace MotionMatching.Tests
     }
 
     // The stick is thrown from side to side. The clips behind the pose are up to 10 cm apart,
-    // but on the screen the joints move less than 3 cm on average in one update.
+    // but on the screen the joints move less than 3 cm on average in one update,
+    // and their speed changes by less than 0.5 m/s, so they do not jerk either.
     [Test]
     public void Update_NeutralWalk_SharpStick_PoseDoesNotSnap()
     {
       var matcher = new MotionMatcher(NeutralWalkClip(), NeutralFirstFrame, NeutralLastFrame,
         new[] { 0.2f, 0.4f, 0.6f }, new[] { "LeftAnkle", "RightAnkle" }, "Hips");
+      float3[] beforePrevious = null;
       float3[] previous = null;
       quaternion heading = quaternion.identity;
 
@@ -690,9 +755,13 @@ namespace MotionMatching.Tests
           matcher.Update(1f / 60f, stick, heading);
           heading = math.mul(heading, matcher.DeltaRotation);
 
+          float3[] pose = matcher.Positions.ToArray();
           if (previous != null)
-            Assert.That(AverageDistance(previous, matcher.Positions), Is.LessThan(0.03f), $"stick {degrees}, update {i}");
-          previous = matcher.Positions.ToArray();
+            Assert.That(AverageDistance(previous, pose), Is.LessThan(0.03f), $"stick {degrees}, update {i}");
+          if (beforePrevious != null)
+            Assert.That(AverageSpeedChange(beforePrevious, previous, pose, 1f / 60f), Is.LessThan(0.5f), $"speed, stick {degrees}, update {i}");
+          beforePrevious = previous;
+          previous = pose;
         }
       }
     }
@@ -708,16 +777,16 @@ namespace MotionMatching.Tests
     }
 
     // The clip starts at 1 m and ends at 2 m, and at both ends the hips stand still.
-    // The frame before the first useful one is never seen, but the speed of the first one is measured from it.
-    private static float4 LastFramesAreHigher(int frame) => new float4(0f, frame < 2 ? 5f : frame < 7 ? 1f : 2f, 0f, 0f);
+    // Frames 0..2 are not useful and must not be seen.
+    private static float4 LastFramesAreHigher(int frame) => new float4(0f, frame < 3 ? 5f : frame < 7 ? 1f : 2f, 0f, 0f);
 
-    // Frame 3 is at 1 m, the last useful frame 8 is at 2 m, and it has come there from 1.99 m, so it is 1 m/s.
+    // Frame 3 is at 1 m. Between the last two useful frames, 7 and 8, the hips pass 2 m, and there it is 1 m/s.
     private static Func<int, float4> RisesAtTheEnd(float startSpeed) => frame =>
-      new float4(0f, frame < 7 ? 1f + (frame - 3) * 0.01f * startSpeed : 2f + (frame - 8) * 0.01f, 0f, 0f);
+      new float4(0f, frame < 7 ? 1f + (frame - 3) * 0.01f * startSpeed : 2f + (frame - 7.5f) * 0.01f, 0f, 0f);
 
-    // The same in degrees: 0 in frame 3, 30 in frame 8, and there it is 100 degrees per second.
+    // The same in degrees: 0 in frame 3, 30 between frames 7 and 8, and there it is 100 degrees per second.
     private static float LeansAtTheEnd(int frame, float startSpeed) =>
-      frame < 7 ? (frame - 3) * 0.01f * startSpeed : 30f + (frame - 8);
+      frame < 7 ? (frame - 3) * 0.01f * startSpeed : 30f + (frame - 7.5f);
 
     private static float4 WalkForward(int frame) => new float4(0f, 1f, frame * 0.1f, 0f);
 
@@ -729,14 +798,14 @@ namespace MotionMatching.Tests
     private static float4 WalkThenRun(int frame) =>
       new float4(0f, 1f, frame < 30 ? frame * 0.1f : 3f + (frame - 30) * 0.3f, 0f);
 
-    // Useful frames are 5..120. Frame 4 is at the same height, the speed of the first useful frame is measured from it.
+    // Useful frames are 5..120.
     private static MotionClip WalkFile() =>
-      new MotionClip(Clip(0.1f, 130, frame => new float4(0f, frame < 4 || frame > 120 ? 9f : 1f, frame * 0.1f, 0f)), 5, 120);
+      new MotionClip(Clip(0.1f, 130, frame => new float4(0f, frame < 5 || frame > 120 ? 9f : 1f, frame * 0.1f, 0f)), 5, 120);
 
     // Useful frames are 20..100, so with the borders of the walk the clip would leave them on both sides.
     // One frame is two times shorter than in the walk.
     private static MotionClip RunFile() =>
-      new MotionClip(Clip(0.05f, 130, frame => new float4(0f, frame < 19 || frame > 100 ? 9f : 2f, frame * 0.15f, 0f)), 20, 100);
+      new MotionClip(Clip(0.05f, 130, frame => new float4(0f, frame < 20 || frame > 100 ? 9f : 2f, frame * 0.15f, 0f)), 20, 100);
 
     // The clip itself has no jumps: the hips rise 10 cm per frame before the run.
     private static float4 LowWalkThenHighRun(int frame) =>
@@ -832,6 +901,14 @@ namespace MotionMatching.Tests
       float sum = 0f;
       for (int i = 0; i < a.Length; i++)
         sum += math.distance(a[i], b[i]);
+      return sum / a.Length;
+    }
+
+    private static float AverageSpeedChange(float3[] a, float3[] b, float3[] c, float deltaTime)
+    {
+      float sum = 0f;
+      for (int i = 0; i < a.Length; i++)
+        sum += math.distance((b[i] - a[i]) / deltaTime, (c[i] - b[i]) / deltaTime);
       return sum / a.Length;
     }
 

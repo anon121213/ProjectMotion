@@ -22,12 +22,14 @@ namespace MotionMatching
     
     private readonly float3[] _positions;
     private readonly float3[] _previousPositions;
+    private readonly float3[] _nextPositions;
     private readonly float3[] _screenPositions;
     private readonly float3[] _differences;
     private readonly float3[] _differenceSpeeds;
     private readonly float3[] _screenSpeeds;
     private readonly quaternion[] _rotations;
     private readonly quaternion[] _previousRotations;
+    private readonly quaternion[] _nextRotations;
     private readonly quaternion[] _screenRotations;
     private readonly quaternion[] _screenWorldRotations;
     private readonly float[] _trajectory;
@@ -45,6 +47,7 @@ namespace MotionMatching
     private float _heightDifference;
     private float _heightDifferenceSpeed;
     private float _screenHeightSpeed;
+    private float _frameFraction;
     private float _clock;
     private int _firstFrame;
     private int _lastFrame;
@@ -79,12 +82,14 @@ namespace MotionMatching
 
       _positions = new float3[_bvhData.Parents.Length];
       _previousPositions = new float3[_bvhData.Parents.Length];
+      _nextPositions = new float3[_bvhData.Parents.Length];
       _screenPositions = new float3[_bvhData.Parents.Length];
       _differences = new float3[_bvhData.Parents.Length];
       _differenceSpeeds = new float3[_bvhData.Parents.Length];
       _screenSpeeds = new float3[_bvhData.Parents.Length];
       _rotations = new quaternion[_bvhData.Parents.Length];
       _previousRotations = new quaternion[_bvhData.Parents.Length];
+      _nextRotations = new quaternion[_bvhData.Parents.Length];
       _screenRotations = new quaternion[_bvhData.Parents.Length];
       _screenWorldRotations = new quaternion[_bvhData.Parents.Length];
       _trajectory = new float[_trajectoryTimes.Length * FeatureExtractor.FeaturesPerTrajectory];
@@ -115,7 +120,7 @@ namespace MotionMatching
       RememberPlayed(deltaTime);
       
       var clipHeading = ReadClipPose(_currentFrame, _positions, _rotations);
-      ReadClipPose(_currentFrame - 1, _previousPositions, _previousRotations);
+      ReadClipPose(math.min(_currentFrame + 1, _lastFrame), _nextPositions, _nextRotations);
         
       SmoothPose(deltaTime);
       
@@ -143,12 +148,14 @@ namespace MotionMatching
       _time += deltaTime;
 
       var passedFrames = (int)(_time / _bvhData.FrameTime);
+      _frameFraction = (_time / _bvhData.FrameTime) - passedFrames;
       _currentFrame = _firstFrame + passedFrames;
 
       if (_currentFrame >= _bvhData.FrameCount || _currentFrame > _lastFrame)
       {
         _currentFrame = _firstFrame;
         _time = 0;
+        _frameFraction = 0;
         StartTransition(_firstFrame);
       }
     }
@@ -157,7 +164,7 @@ namespace MotionMatching
     {
       for (var i = 0; i < _rotations.Length; i++)
       {
-        var clip = _rotations[i];
+        var clip = math.slerp(_rotations[i], _nextRotations[i], _frameFraction);
         DampJointDifference(i, deltaTime);
         _screenSpeeds[i] = _differenceSpeeds[i] + GetClipJointSpeed(i);
         _screenRotations[i] = math.mul(RotationVector.ToQuaternion(_differences[i]), clip);
@@ -166,7 +173,7 @@ namespace MotionMatching
 
       DampHeightDifference(deltaTime);
       _screenHeightSpeed = _heightDifferenceSpeed + GetClipHeightSpeed();
-      _positions[_hipsIndex].y += _heightDifference;
+      _positions[_hipsIndex].y = math.lerp(_positions[_hipsIndex].y, _nextPositions[_hipsIndex].y, _frameFraction) + _heightDifference;
       _screenHeight = _positions[_hipsIndex].y;
 
       ForwardKinematics.LocalToWorld(_bvhData.Parents, _positions, _rotations);
@@ -247,7 +254,7 @@ namespace MotionMatching
     private void StartTransition(int frame)
     {
       ReadClipPose(frame, _positions, _rotations);
-      ReadClipPose(frame - 1, _previousPositions, _previousRotations);
+      ReadClipPose(math.min(frame + 1, _lastFrame), _nextPositions, _nextRotations);
 
       for (var i = 0; i < _rotations.Length; i++)
       {
@@ -303,12 +310,12 @@ namespace MotionMatching
     private float GetClipHeightSpeed()
     {
       var hipsHeight = _positions[_hipsIndex].y;
-      return (hipsHeight - _previousPositions[_hipsIndex].y) / _bvhData.FrameTime;
+      return (_nextPositions[_hipsIndex].y - hipsHeight) / _bvhData.FrameTime;
     }
 
     private float3 GetClipJointSpeed(int joint)
     {
-      var difference = math.mul(_rotations[joint], math.inverse(_previousRotations[joint]));
+      var difference = math.mul(_nextRotations[joint], math.inverse(_rotations[joint]));
       var converted = RotationVector.FromQuaternion(difference);
       return converted / _bvhData.FrameTime;
     }
