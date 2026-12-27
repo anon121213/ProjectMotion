@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using MotionMatching.Animation;
+using MotionMatching.Databases;
 using Unity.Mathematics;
 
 namespace MotionMatching.Features
@@ -101,6 +102,30 @@ namespace MotionMatching.Features
         AddFeature(features, futureDirection.x);
         AddFeature(features, futureDirection.z);
       }
+    }
+
+    public float[] CreateWeights(JointWeightData[] joints, float hipsVelocity, float trajectoryPosition, float trajectoryFacing)
+    {
+      var weights = new float[FeaturesCount];
+      _featuresFound = 0;
+      
+      foreach (var joint in joints)
+      {
+        AddFeature(weights, new float3(joint.PositionWeight));
+        AddFeature(weights, new float3(joint.VelocityWeight));
+      }
+      
+      AddFeature(weights, new float3(hipsVelocity));
+      
+      foreach (var _ in _trajectoryFramesOffsets)
+      {
+        AddFeature(weights, trajectoryPosition);
+        AddFeature(weights, trajectoryPosition);
+        AddFeature(weights, trajectoryFacing);
+        AddFeature(weights, trajectoryFacing);
+      }
+
+      return weights;
     }
 
     private void AddFeature(Span<float> features, float3 feature)

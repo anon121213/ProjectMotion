@@ -10,6 +10,9 @@ namespace MotionMatching.Tests
 {
   public class MotionMatcherTests
   {
+    [TearDown]
+    public void TearDown() => DisposeDatabases();
+
     private const float Tolerance = 1e-4f;
     private const float DegreesTolerance = 0.01f;
     private const float SpeedTolerance = 0.01f;
@@ -667,7 +670,7 @@ namespace MotionMatching.Tests
     [TestCase(2f, 1.6f, 2.2f)]
     public void Update_NeutralClips_StickChoosesIdleWalkOrRun(float stickSpeed, float slowest, float fastest)
     {
-      MotionMatcher matcher = NeutralMatcher();
+      MotionMatcher matcher = NeutralMatcher(NeutralClips());
       quaternion heading = quaternion.identity;
       float walked = 0f;
 
@@ -688,7 +691,7 @@ namespace MotionMatching.Tests
     public void Update_NeutralClips_StickGoesAround_PoseDoesNotHang()
     {
       const int window = 24;
-      MotionMatcher matcher = NeutralMatcher();
+      MotionMatcher matcher = NeutralMatcher(NeutralClips());
       quaternion heading = quaternion.identity;
       var poses = new List<float3[]>();
 
@@ -716,8 +719,7 @@ namespace MotionMatching.Tests
     [TestCase(0f, -0.7f, 180f)]
     public void Update_NeutralWalk_CharacterFollowsTheStick(float stickRight, float stickForward, float expectedDegrees)
     {
-      var matcher = new MotionMatcher(NeutralWalkClip(), NeutralFirstFrame, NeutralLastFrame,
-        new[] { 0.2f, 0.4f, 0.6f }, new[] { "LeftAnkle", "RightAnkle" }, "Hips");
+      MotionMatcher matcher = NeutralMatcher(new MotionClip(NeutralWalkClip(), NeutralFirstFrame, NeutralLastFrame));
       var stick = new float2(stickRight, stickForward);
       float3 position = float3.zero;
       quaternion heading = quaternion.identity;
@@ -741,8 +743,7 @@ namespace MotionMatching.Tests
     [Test]
     public void Update_NeutralWalk_SharpStick_PoseDoesNotSnap()
     {
-      var matcher = new MotionMatcher(NeutralWalkClip(), NeutralFirstFrame, NeutralLastFrame,
-        new[] { 0.2f, 0.4f, 0.6f }, new[] { "LeftAnkle", "RightAnkle" }, "Hips");
+      MotionMatcher matcher = NeutralMatcher(new MotionClip(NeutralWalkClip(), NeutralFirstFrame, NeutralLastFrame));
       float3[] beforePrevious = null;
       float3[] previous = null;
       quaternion heading = quaternion.identity;
@@ -843,13 +844,13 @@ namespace MotionMatching.Tests
       (frame, joint) => joint == "Elbow" ? Rotation(new float3(elbowDegrees(frame), 0f)) : quaternion.identity);
 
     private static MotionMatcher Matcher(SkeletonClip clip, int firstFrame, int lastFrame, params float[] trajectoryTimes) =>
-      new MotionMatcher(clip, firstFrame, lastFrame, trajectoryTimes, Array.Empty<string>(), "Hips");
+      Matcher(new[] { new MotionClip(clip, firstFrame, lastFrame) }, trajectoryTimes);
 
     private static MotionMatcher Matcher(MotionClip[] clips, params float[] trajectoryTimes) =>
-      new MotionMatcher(clips, trajectoryTimes, Array.Empty<string>(), "Hips");
+      new MotionMatcher(GameDatabase(clips, trajectoryTimes));
 
-    private static MotionMatcher NeutralMatcher() =>
-      new MotionMatcher(NeutralClips(), new[] { 0.2f, 0.4f, 0.6f }, new[] { "LeftAnkle", "RightAnkle" }, "Hips");
+    private static MotionMatcher NeutralMatcher(params MotionClip[] clips) =>
+      new MotionMatcher(GameDatabase(clips, new[] { 0.2f, 0.4f, 0.6f }, "LeftAnkle", "RightAnkle"));
 
     private static quaternion Heading(float degrees) => quaternion.RotateY(math.radians(degrees));
 

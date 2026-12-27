@@ -5,8 +5,6 @@ namespace MotionMatching.Databases
 {
   internal sealed class MotionDatabase : IDisposable
   {
-    private const float TrajectoryWeight = 2f;
-
     private readonly MotionClip[] _clips;
 
     public int HipsIndex { get; }
@@ -17,7 +15,8 @@ namespace MotionMatching.Databases
     
     public ReadOnlySpan<MotionClip> Clips => _clips;
 
-    public MotionDatabase(MotionClip[] clips, string[] jointNames, string hipsName, float[] trajectoryTimes)
+    public MotionDatabase(MotionClip[] clips, JointWeightData[] weightData, string hipsName, 
+      float[] trajectoryTimes, float hipsVelocityWeight, float trajectoryPositionWeight, float trajectoryFacingWeight)
     {
       _clips = clips;
       TrajectoryTimes = trajectoryTimes;
@@ -25,8 +24,10 @@ namespace MotionMatching.Databases
       MotionClips = new MotionClips(clips);
       Extractors = new FeatureExtractor[clips.Length];
       
+      var names = Array.ConvertAll(weightData, joint => joint.JointName);
+      
       for (var i = 0; i < clips.Length; i++) 
-        Extractors[i] = new FeatureExtractor(clips[i].Data, jointNames, hipsName, TrajectoryTimes);
+        Extractors[i] = new FeatureExtractor(clips[i].Data, names, hipsName, TrajectoryTimes);
 
       for (var i = 1; i < clips.Length; i++)
         if (!clips[0].Data.Names.AsSpan().SequenceEqual(clips[i].Data.Names.AsSpan()))
@@ -35,8 +36,9 @@ namespace MotionMatching.Databases
       for (var i = 1; i < clips.Length; i++)
         if (!clips[0].Data.Parents.AsSpan().SequenceEqual(clips[i].Data.Parents.AsSpan()))
           throw new Exception($"Clip {i} has other joint parents than clip 0. All clips of one database must share one skeleton.");
-      
-      FeatureDatabase = new FeatureDatabase(Extractors, MotionClips, TrajectoryWeight);
+
+      var weights = Extractors[0].CreateWeights(weightData, hipsVelocityWeight, trajectoryPositionWeight, trajectoryFacingWeight);
+      FeatureDatabase = new FeatureDatabase(Extractors, MotionClips, weights);
       HipsIndex = Array.IndexOf(clips[0].Data.Names, hipsName);
     }
 

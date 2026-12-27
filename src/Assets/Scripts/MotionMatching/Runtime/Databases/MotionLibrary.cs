@@ -23,8 +23,9 @@ namespace MotionMatching.Databases
         var clip = config.MotionData[i].Asset.Clip;
         clips[i] = new MotionClip(clip, config.MotionData[i].FirstFrame, config.MotionData[i].LastFrame);
       }
-      
-      var dataBase = new MotionDatabase(clips, config.JointNames, config.HipsName, config.TrajectoryTimes);
+
+      var dataBase = new MotionDatabase(clips, config.JointData, config.HipsName, config.TrajectoryTimes,
+        config.HipsVelocityWeight, config.TrajectoryPositionWeight, config.TrajectoryFacingWeight);
       _configs.TryAdd(config, dataBase);
       return dataBase;
     }

@@ -29,13 +29,24 @@ MonoBehaviour:
     <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_TR1.bvh
     <FirstFrame>k__BackingField: 304
     <LastFrame>k__BackingField: 6775
-  <HipsName>k__BackingField: Hips
-  <JointNames>k__BackingField:
-  - LeftAnkle
-  - RightAnkle
-  - LeftWrist
-  - RightWrist
+  <JointData>k__BackingField:
+  - <JointName>k__BackingField: LeftAnkle
+    <PositionWeight>k__BackingField: 1
+    <VelocityWeight>k__BackingField: 1
+  - <JointName>k__BackingField: RightAnkle
+    <PositionWeight>k__BackingField: 1
+    <VelocityWeight>k__BackingField: 1
+  - <JointName>k__BackingField: LeftWrist
+    <PositionWeight>k__BackingField: 1
+    <VelocityWeight>k__BackingField: 1
+  - <JointName>k__BackingField: RightWrist
+    <PositionWeight>k__BackingField: 1
+    <VelocityWeight>k__BackingField: 1
   <TrajectoryTimes>k__BackingField:
   - 0.2
   - 0.4
   - 0.6
+  <HipsName>k__BackingField: Hips
+  <HipsVelocityWeight>k__BackingField: 1
+  <TrajectoryPositionWeight>k__BackingField: 2
+  <TrajectoryFacingWeight>k__BackingField: 2

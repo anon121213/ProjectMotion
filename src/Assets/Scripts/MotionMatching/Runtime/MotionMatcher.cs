@@ -57,16 +57,6 @@ namespace MotionMatching
     public ReadOnlySpan<float> FoundTrajectory => _features.AsSpan(_database.Extractors[0].TrajectoryStart);
     public ReadOnlySpan<float> StickTrajectory => _trajectory;
 
-    public MotionMatcher(SkeletonClip clip, int firstFrame, int lastFrame, float[] trajectoryTimes, string[] jointNames, string hipsName)
-      : this(new[] { new MotionClip(clip, firstFrame, lastFrame) }, trajectoryTimes, jointNames, hipsName)
-    {
-    }
-    
-    public MotionMatcher(MotionClip[] clips, float[] trajectoryTimes, string[] jointNames, string hipsName)
-      : this(new MotionDatabase(clips, jointNames, hipsName, trajectoryTimes))
-    {
-    }
-
     public MotionMatcher(MotionDatabase database)
     {
       _database = database;

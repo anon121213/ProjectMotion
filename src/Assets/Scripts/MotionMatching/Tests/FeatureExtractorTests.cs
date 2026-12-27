@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using MotionMatching.Animation;
+using MotionMatching.Databases;
 using MotionMatching.Features;
 using NUnit.Framework;
 using Unity.Mathematics;
@@ -199,6 +200,30 @@ namespace MotionMatching.Tests
         Assert.AreEqual(100f, all[i], $"cell {i} belongs to the previous frame");
         Assert.AreEqual(100f, all[FeatureCount * 2 + i], $"cell {FeatureCount * 2 + i} belongs to the next frame");
       }
+    }
+
+    // ---------- Weights ----------
+
+    // The weights lie in the same order as the numbers of Extract: joint by joint, then the hips, then the trajectory.
+    // The second call starts from the first cell again, and so does the call after Extract.
+    [Test]
+    public void CreateWeights_EveryWeightIsInTheCellsOfItsNumbers()
+    {
+      var extractor = new FeatureExtractor(StepClip(FrameTime), Feet, "Hips", Times(FrameTime));
+      JointWeightData[] joints = { new JointWeightData(Feet[0], 10f, 20f), new JointWeightData(Feet[1], 11f, 21f) };
+      float[] expected =
+      {
+        10f, 10f, 10f, 20f, 20f, 20f,
+        11f, 11f, 11f, 21f, 21f, 21f,
+        30f, 30f, 30f,
+        40f, 40f, 50f, 50f, 40f, 40f, 50f, 50f
+      };
+
+      CollectionAssert.AreEqual(expected, extractor.CreateWeights(joints, 30f, 40f, 50f));
+      CollectionAssert.AreEqual(expected, extractor.CreateWeights(joints, 30f, 40f, 50f), "second call");
+
+      extractor.Extract(1, new float[FeatureCount]);
+      CollectionAssert.AreEqual(expected, extractor.CreateWeights(joints, 30f, 40f, 50f), "after Extract");
     }
 
     // ---------- Bad input ----------

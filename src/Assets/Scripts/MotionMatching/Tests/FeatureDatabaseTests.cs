@@ -9,6 +9,9 @@ namespace MotionMatching.Tests
 {
   public class FeatureDatabaseTests
   {
+    [TearDown]
+    public void TearDown() => DisposeDatabases();
+
     private const float Tolerance = 1e-3f;
 
     // ---------- Rows ----------
@@ -238,11 +241,9 @@ namespace MotionMatching.Tests
       SkeletonClip walk = NeutralWalkClip();
       SkeletonClip run = NeutralRunClip();
       FeatureExtractor[] extractors = { FeetExtractor(walk), FeetExtractor(run) };
-      var database = new FeatureDatabase(extractors, new MotionClips(new[]
-      {
+      FeatureDatabase database = Database(extractors, 1f,
         new MotionClip(walk, NeutralFirstFrame, NeutralLastFrame),
-        new MotionClip(run, NeutralRunFirstFrame, NeutralRunLastFrame)
-      }));
+        new MotionClip(run, NeutralRunFirstFrame, NeutralRunLastFrame));
 
       Assert.AreEqual(10990, database.RowCount);
       AssertRowIsFrame(database, 0, extractors[0], 327);
@@ -258,16 +259,14 @@ namespace MotionMatching.Tests
       new MotionClip(HipsClip(Step(50f), Step(1f), Step(2f), Step(-70f)), 2, 3),
       new MotionClip(HipsClip(Step(90f), Step(-90f), Step(3f), Step(6f), Step(8f), Step(70f)), 3, 5));
 
-    // Two clips, so the weight goes through the constructor for several clips. One frame lasts one second.
+    // One frame lasts one second.
     private static FeatureDatabase WithTrajectory(float weight)
     {
       SkeletonClip first = HipsClip(new float3(1f, 0f, 1f), new float3(-2f, 1f, 3f), new float3(4f, 0f, 2f), new float3(0f, 2f, 7f));
       SkeletonClip second = HipsClip(new float3(3f, 0f, -1f), new float3(5f, 1f, 0f), new float3(-1f, 0f, 4f));
 
-      return new FeatureDatabase(
-        new[] { TrajectoryExtractor(first), TrajectoryExtractor(second) },
-        new MotionClips(new[] { new MotionClip(first, 1, 3), new MotionClip(second, 1, 2) }),
-        weight);
+      return Database(new[] { TrajectoryExtractor(first), TrajectoryExtractor(second) }, weight,
+        new MotionClip(first, 1, 3), new MotionClip(second, 1, 2));
     }
 
     private static FeatureExtractor TrajectoryExtractor(SkeletonClip data) =>

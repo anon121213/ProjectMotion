@@ -9,6 +9,9 @@ namespace MotionMatching.Tests
 {
   public class MotionSearchTests
   {
+    [TearDown]
+    public void TearDown() => DisposeDatabases();
+
     private const float Tolerance = 1e-4f;
 
     // ---------- Cost ----------

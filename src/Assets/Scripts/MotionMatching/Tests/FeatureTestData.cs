@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using MotionMatching.Animation;
 using MotionMatching.Bvh;
+using MotionMatching.Databases;
 using MotionMatching.Features;
 using NUnit.Framework;
 using Unity.Mathematics;
@@ -14,17 +16,47 @@ namespace MotionMatching.Tests
     private const string RunPath = "../Data/100STYLE/Neutral/Neutral_FR.bvh";
     private const string IdlePath = "../Data/100STYLE/Neutral/Neutral_ID.bvh";
 
+    private static readonly List<IDisposable> _databases = new List<IDisposable>();
     private static MotionClip[] _neutralClips;
+
+    // The rows of a database are in native memory. Nobody frees it by itself, so the fixtures call this after every test.
+    public static void DisposeDatabases()
+    {
+      foreach (IDisposable database in _databases)
+        database.Dispose();
+      _databases.Clear();
+    }
 
     public static float3 Step(float z) => new float3(0f, 0f, z);
 
     // The smallest database: no joints and no trajectory, so a row has three features, the hips velocity x, y, z.
     public static FeatureDatabase Database(int firstFrame, int lastFrame, params float3[] steps) =>
-      new FeatureDatabase(HipsExtractor(HipsClip(steps)), firstFrame, lastFrame);
+      Database(new MotionClip(HipsClip(steps), firstFrame, lastFrame));
 
     // The same, but from several clips.
     public static FeatureDatabase Database(params MotionClip[] clips) =>
-      new FeatureDatabase(Array.ConvertAll(clips, clip => HipsExtractor(clip.Data)), new MotionClips(clips));
+      Database(Array.ConvertAll(clips, clip => HipsExtractor(clip.Data)), 1f, clips);
+
+    // The joints and the hips have weight 1.
+    public static FeatureDatabase Database(FeatureExtractor[] extractors, float trajectoryWeight, params MotionClip[] clips)
+    {
+      var weights = new float[extractors[0].FeaturesCount];
+      for (int i = 0; i < weights.Length; i++)
+        weights[i] = i < extractors[0].TrajectoryStart ? 1f : trajectoryWeight;
+
+      var database = new FeatureDatabase(extractors, new MotionClips(clips), weights);
+      _databases.Add(database);
+      return database;
+    }
+
+    // What the character has in the game: the joints and the hips have weight 1, the trajectory has weight 2.
+    public static MotionDatabase GameDatabase(MotionClip[] clips, float[] trajectoryTimes, params string[] joints)
+    {
+      JointWeightData[] weights = Array.ConvertAll(joints, joint => new JointWeightData(joint, 1f, 1f));
+      var database = new MotionDatabase(clips, weights, "Hips", trajectoryTimes, 1f, 2f, 2f);
+      _databases.Add(database);
+      return database;
+    }
 
     // One frame lasts one second, so the velocity is the step from the previous frame.
     // Frame 0 is at the origin, frame 1 is one step away, frame 2 is two steps away and so on.
@@ -79,8 +111,11 @@ namespace MotionMatching.Tests
       new MotionClip(ReadClip(IdlePath), NeutralIdleFirstFrame, NeutralIdleLastFrame)
     };
 
-    public static FeatureDatabase NeutralWalk(float trajectoryWeight = 1f) =>
-      new FeatureDatabase(FeetExtractor(NeutralWalkClip()), NeutralFirstFrame, NeutralLastFrame, trajectoryWeight);
+    public static FeatureDatabase NeutralWalk(float trajectoryWeight = 1f)
+    {
+      SkeletonClip walk = NeutralWalkClip();
+      return Database(new[] { FeetExtractor(walk) }, trajectoryWeight, new MotionClip(walk, NeutralFirstFrame, NeutralLastFrame));
+    }
 
     public static FeatureExtractor FeetExtractor(SkeletonClip data) =>
       new FeatureExtractor(data, new[] { "LeftAnkle", "RightAnkle" }, "Hips", new[] { 0.2f, 0.4f, 0.6f });

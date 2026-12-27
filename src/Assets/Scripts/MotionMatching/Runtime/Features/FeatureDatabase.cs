@@ -19,27 +19,14 @@ namespace MotionMatching.Features
     
     public int RowCount { get; }
 
-    public FeatureDatabase(FeatureExtractor extractor, int firstFrame, int lastFrame, float trajectoryWeight = 1f)
-      : this(new[] { extractor }, new MotionClips(new[] { new MotionClip(default, firstFrame, lastFrame) }), trajectoryWeight)
-    {
-    }
-
-    public FeatureDatabase(FeatureExtractor[] extractors, MotionClips clips, float trajectoryWeight = 1f)
+    public FeatureDatabase(FeatureExtractor[] extractors, MotionClips clips, float[] weights)
     {
       _features = new NativeArray<float>(extractors[0].FeaturesCount * clips.RowCount, Allocator.Persistent);
       _means = new float[extractors[0].FeaturesCount];
       _deviations = new float[extractors[0].FeaturesCount];
       FeaturesCount = extractors[0].FeaturesCount;
-      _weights = new float[FeaturesCount];
       RowCount = _features.Length / FeaturesCount;
-
-      for (var i = 0; i < _weights.Length; i++)
-      {
-        if (i < extractors[0].TrajectoryStart)
-          _weights[i] = 1;
-        else
-          _weights[i] = trajectoryWeight;
-      } 
+      _weights = weights;
       
       for (var row = 0; row < clips.RowCount; row++)
       {

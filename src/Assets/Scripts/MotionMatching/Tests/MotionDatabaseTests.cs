@@ -10,6 +10,9 @@ namespace MotionMatching.Tests
 {
   public class MotionDatabaseTests
   {
+    [TearDown]
+    public void TearDown() => DisposeDatabases();
+
     private const float Tolerance = 0.0001f;
 
     // ---------- One skeleton for all clips ----------
@@ -90,19 +93,29 @@ namespace MotionMatching.Tests
 
     // ---------- Real files ----------
 
-    // The files of one dataset have one skeleton. The rows are the same as without MotionDatabase,
-    // and the trajectory has weight 2, so the stick is more important than the feet.
+    // The files of one dataset have one skeleton. All weights are different, so a weight in a wrong cell is found:
+    // every number of a row has to be the plain number multiplied by the weight of its own joint, hips or trajectory.
     [Test]
-    public void NeutralClips_RowsAreFromTheirFilesWithTheTrajectoryWeight()
+    public void NeutralClips_RowsAreFromTheirFilesAndEveryNumberHasItsOwnWeight()
     {
-      string[] joints = { "LeftAnkle", "RightAnkle" };
       MotionClip[] clips = NeutralClips();
-      using var expected = new FeatureDatabase(Array.ConvertAll(clips, clip => FeetExtractor(clip.Data)), new MotionClips(clips), 2f);
-      using var database = new MotionDatabase(clips, joints, "Hips", new[] { 0.2f, 0.4f, 0.6f });
+      FeatureDatabase plain = Database(Array.ConvertAll(clips, clip => FeetExtractor(clip.Data)), 1f, clips);
+      JointWeightData[] joints = { new JointWeightData("LeftAnkle", 3f, 4f), new JointWeightData("RightAnkle", 5f, 6f) };
+      using var database = new MotionDatabase(clips, joints, "Hips", new[] { 0.2f, 0.4f, 0.6f }, 7f, 8f, 9f);
+
+      float[] weights =
+      {
+        3f, 3f, 3f, 4f, 4f, 4f,
+        5f, 5f, 5f, 6f, 6f, 6f,
+        7f, 7f, 7f,
+        8f, 8f, 9f, 9f, 8f, 8f, 9f, 9f, 8f, 8f, 9f, 9f
+      };
 
       Assert.AreEqual(7119 + 3871 + 901, database.FeatureDatabase.RowCount);
-      for (int row = 0; row < expected.RowCount; row++)
-        Assert.IsTrue(expected.GetRow(row).SequenceEqual(database.FeatureDatabase.GetRow(row)), $"row {row}");
+      for (int row = 0; row < plain.RowCount; row++)
+        for (int i = 0; i < weights.Length; i++)
+          if (math.abs(plain.GetRow(row)[i] * weights[i] - database.FeatureDatabase.GetRow(row)[i]) > Tolerance)
+            Assert.Fail($"row {row}, feature {i}: {plain.GetRow(row)[i]} with weight {weights[i]} became {database.FeatureDatabase.GetRow(row)[i]}");
     }
 
     // ---------- Helpers ----------
@@ -120,7 +133,7 @@ namespace MotionMatching.Tests
 
     // Only the hips are used for the search, so a missing foot is found by the skeleton check and by nothing else.
     private static MotionDatabase Build(params MotionClip[] clips) =>
-      new MotionDatabase(clips, Array.Empty<string>(), "Hips", Array.Empty<float>());
+      new MotionDatabase(clips, Array.Empty<JointWeightData>(), "Hips", Array.Empty<float>(), 1f, 1f, 1f);
 
     private static MotionClip Clip(SkeletonClip data) => new MotionClip(data, 1, 3);
 
