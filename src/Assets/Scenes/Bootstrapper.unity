@@ -159,6 +159,10 @@ PrefabInstance:
       propertyPath: _skeletonPreview
       value: 
       objectReference: {fileID: 59872036}
+    - target: {fileID: -7081843867450336503, guid: c3b8293008cad45d49fc67963776573f, type: 3}
+      propertyPath: _motionMatchingCharacter
+      value: 
+      objectReference: {fileID: 7927540851887530081}
     - target: {fileID: 2095327892503529676, guid: c3b8293008cad45d49fc67963776573f, type: 3}
       propertyPath: m_Name
       value: Bootstrap
@@ -268,6 +272,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+--- !u!114 &7927540851887530081 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7329168783694999419, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+  m_PrefabInstance: {fileID: 7927540851887530080}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3e5a5106da04412599eb75bec103e6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MM.Runtime::MotionMatching.Characters.MotionMatchingCharacter
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

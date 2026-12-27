@@ -3,7 +3,7 @@ using MotionMatching.Features;
 using Unity.Mathematics;
 using UnityEngine;
 
-namespace MotionMatching.Preview
+namespace MotionMatching.Characters
 {
   public sealed class CharacterModel : MonoBehaviour
   {

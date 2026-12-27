@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 634818878420226417}
   - component: {fileID: 8631216127851424539}
   - component: {fileID: 7073608420143299788}
+  - component: {fileID: 7329168783694999419}
   m_Layer: 0
   m_Name: Preview
   m_TagString: Untagged
@@ -46,6 +47,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ac9769623d4843729d6240ece50d5cff, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MM.Runtime::MotionMatching.MotionMatching.Runtime.Preview.SkeletonPreview
+--- !u!114 &7073608420143299788
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3641911038691273703}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0942d391394a42278f7f6bb3be6a5881, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Infrastructure.DontDestroyOnLoad
+--- !u!114 &7329168783694999419
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3641911038691273703}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3e5a5106da04412599eb75bec103e6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MM.Runtime::MotionMatching.Characters.MotionMatchingCharacter
   _motionsData:
   - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FW.bvh
     <FirstFrame>k__BackingField: 327
@@ -70,18 +95,6 @@ MonoBehaviour:
   - 0.4
   - 0.6
   _model: {fileID: 4981487970824150901}
---- !u!114 &7073608420143299788
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3641911038691273703}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0942d391394a42278f7f6bb3be6a5881, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Infrastructure.DontDestroyOnLoad
 --- !u!1001 &2083461311740519232
 PrefabInstance:
   m_ObjectHideFlags: 0

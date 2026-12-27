@@ -1,35 +1,41 @@
 using System;
 using Infrastructure.Input;
-using MotionMatching.Preview;
+using MotionMatching.Characters;
 using UnityEngine;
 using VContainer.Unity;
 
 namespace Gameplay.Player
 {
-  public sealed class Player : IInitializable, IDisposable
+  public sealed class Player : IInitializable, ITickable, IDisposable
   {
     private const float MaxSpeed = 2f;
     private const float MinSpeed = 0.8f;
     
     private readonly IInputService _inputService;
-    private readonly SkeletonPreview _preview;
+    private readonly MotionMatchingCharacter _mmCharacter;
 
-    public Player(IInputService inputService, SkeletonPreview preview)
+    public Player(IInputService inputService, MotionMatchingCharacter mmCharacter)
     {
       _inputService = inputService;
-      _preview = preview;
+      _mmCharacter = mmCharacter;
     }
 
     public void Initialize()
     {
       _inputService.Enable();
       _inputService.OnMove += OnMove;
+      _mmCharacter.Initialize();
+    }
+
+    public void Tick()
+    {
+      _mmCharacter.Tick();
     }
 
     private void OnMove(Vector2 velocity)
     {
       var normalizedVelocity = velocity.normalized;
-      _preview.OnTrajectoryChange(normalizedVelocity * Mathf.Max(velocity.magnitude * MaxSpeed, MinSpeed));
+      _mmCharacter.SetVelocity(normalizedVelocity * Mathf.Max(velocity.magnitude * MaxSpeed, MinSpeed));
     }
 
     public void Dispose()

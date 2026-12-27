@@ -1,7 +1,7 @@
 using Gameplay.Player;
 using Infrastructure.Configs;
 using Infrastructure.Input;
-using MotionMatching.Preview;
+using MotionMatching.Characters;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -10,19 +10,19 @@ namespace Infrastructure.installers
 {
   public sealed class MainScope : LifetimeScope
   {
-    [SerializeField] private SkeletonPreview _skeletonPreview;
+    [SerializeField] private MotionMatchingCharacter _motionMatchingCharacter;
     
     protected override void Configure(IContainerBuilder builder)
     {
       RegisterServices(builder);
       
-      builder.RegisterInstance(_skeletonPreview);
+      builder.RegisterInstance(_motionMatchingCharacter);
       
       builder.RegisterEntryPoint<Player>();
       builder.RegisterEntryPoint<Bootstrapper>();
     }
 
-    private void RegisterServices(IContainerBuilder builder)
+    private static void RegisterServices(IContainerBuilder builder)
     {
       builder.Register<IAssetLoader, AssetLoader>(Lifetime.Singleton);
       builder.Register<IConfigProvider, ConfigProvider>(Lifetime.Singleton);
