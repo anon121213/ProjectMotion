@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using MotionMatching.Bvh;
+using MotionMatching.Animation;
 using MotionMatching.Features;
 using NUnit.Framework;
 using Unity.Mathematics;
@@ -813,73 +813,36 @@ namespace MotionMatching.Tests
 
     // Two joints: the hips and a bone 0.2 m in front of them, like the needle of a compass.
     // For every frame the function returns x, y, z of the hips and their turn to the right in degrees.
-    private static BvhData Clip(float frameTime, int frameCount, Func<int, float4> hips)
-    {
-      var motion = new float[frameCount * 4];
-      for (int frame = 0; frame < frameCount; frame++)
-      {
-        float4 values = hips(frame);
-        for (int i = 0; i < 4; i++)
-          motion[frame * 4 + i] = values[i];
-      }
-
-      return new BvhData(
-        new[] { "Hips", "Needle" },
-        new[] { -1, 0 },
-        new[] { float3.zero, new float3(0f, 0f, 0.2f) },
-        new[] { 0, 4 },
-        new[] { 4, 0 },
-        new[] { BvhChannel.XPosition, BvhChannel.YPosition, BvhChannel.ZPosition, BvhChannel.YRotation },
-        frameCount, frameTime, motion);
-    }
+    private static SkeletonClip Clip(float frameTime, int frameCount, Func<int, float4> hips) => PosedClip(
+      new[] { "Hips", "Needle" },
+      new[] { -1, 0 },
+      new[] { float3.zero, new float3(0f, 0f, 0.2f) },
+      frameTime, frameCount,
+      frame => hips(frame).xyz,
+      (frame, joint) => joint == "Hips" ? Heading(hips(frame).w) : quaternion.identity);
 
     // Three joints: the hips at zero, a bone 0.2 m in front of them and a bone 0.2 m to the right.
     // For every frame the function returns the rotation of the hips in degrees:
     // x is the lean forward, y is the direction in the room, z lifts the right side.
-    private static BvhData RotatedClip(float frameTime, int frameCount, Func<int, float3> hipsDegrees)
-    {
-      var motion = new float[frameCount * 3];
-      for (int frame = 0; frame < frameCount; frame++)
-      {
-        float3 degrees = hipsDegrees(frame);
-        motion[frame * 3] = degrees.y;
-        motion[frame * 3 + 1] = degrees.x;
-        motion[frame * 3 + 2] = degrees.z;
-      }
-
-      return new BvhData(
-        new[] { "Hips", "Front", "Right" },
-        new[] { -1, 0, 0 },
-        new[] { float3.zero, new float3(0f, 0f, 0.2f), new float3(0.2f, 0f, 0f) },
-        new[] { 0, 3, 3 },
-        new[] { 3, 0, 0 },
-        new[] { BvhChannel.YRotation, BvhChannel.XRotation, BvhChannel.ZRotation },
-        frameCount, frameTime, motion);
-    }
+    private static SkeletonClip RotatedClip(float frameTime, int frameCount, Func<int, float3> hipsDegrees) => PosedClip(
+      new[] { "Hips", "Front", "Right" },
+      new[] { -1, 0, 0 },
+      new[] { float3.zero, new float3(0f, 0f, 0.2f), new float3(0.2f, 0f, 0f) },
+      frameTime, frameCount,
+      frame => float3.zero,
+      (frame, joint) => joint == "Hips" ? Rotation(hipsDegrees(frame)) : quaternion.identity);
 
     // An arm: the hips stand still, the elbow is 0.2 m in front of them, and the hand is 0.2 m further.
     // For every frame the function returns how much the elbow bends down and how much it turns to the right, in degrees.
-    private static BvhData ArmClip(float frameTime, int frameCount, Func<int, float2> elbowDegrees)
-    {
-      var motion = new float[frameCount * 2];
-      for (int frame = 0; frame < frameCount; frame++)
-      {
-        float2 degrees = elbowDegrees(frame);
-        motion[frame * 2] = degrees.y;
-        motion[frame * 2 + 1] = degrees.x;
-      }
+    private static SkeletonClip ArmClip(float frameTime, int frameCount, Func<int, float2> elbowDegrees) => PosedClip(
+      new[] { "Hips", "Elbow", "Hand" },
+      new[] { -1, 0, 1 },
+      new[] { float3.zero, new float3(0f, 0f, 0.2f), new float3(0f, 0f, 0.2f) },
+      frameTime, frameCount,
+      frame => float3.zero,
+      (frame, joint) => joint == "Elbow" ? Rotation(new float3(elbowDegrees(frame), 0f)) : quaternion.identity);
 
-      return new BvhData(
-        new[] { "Hips", "Elbow", "Hand" },
-        new[] { -1, 0, 1 },
-        new[] { float3.zero, new float3(0f, 0f, 0.2f), new float3(0f, 0f, 0.2f) },
-        new[] { 0, 0, 2 },
-        new[] { 0, 2, 0 },
-        new[] { BvhChannel.YRotation, BvhChannel.XRotation },
-        frameCount, frameTime, motion);
-    }
-
-    private static MotionMatcher Matcher(BvhData clip, int firstFrame, int lastFrame, params float[] trajectoryTimes) =>
+    private static MotionMatcher Matcher(SkeletonClip clip, int firstFrame, int lastFrame, params float[] trajectoryTimes) =>
       new MotionMatcher(clip, firstFrame, lastFrame, trajectoryTimes, Array.Empty<string>(), "Hips");
 
     private static MotionMatcher Matcher(MotionClip[] clips, params float[] trajectoryTimes) =>

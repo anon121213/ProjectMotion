@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using MotionMatching.Animation;
 using MotionMatching.Bvh;
 using MotionMatching.Features;
 using NUnit.Framework;
@@ -27,29 +28,36 @@ namespace MotionMatching.Tests
 
     // One frame lasts one second, so the velocity is the step from the previous frame.
     // Frame 0 is at the origin, frame 1 is one step away, frame 2 is two steps away and so on.
-    public static BvhData HipsClip(params float3[] steps)
+    public static SkeletonClip HipsClip(params float3[] steps)
     {
-      var motion = new float[(steps.Length + 1) * 3];
-      float3 position = float3.zero;
+      var positions = new float3[steps.Length + 1];
       for (int i = 0; i < steps.Length; i++)
-      {
-        position += steps[i];
-        motion[(i + 1) * 3] = position.x;
-        motion[(i + 1) * 3 + 1] = position.y;
-        motion[(i + 1) * 3 + 2] = position.z;
-      }
+        positions[i + 1] = positions[i] + steps[i];
 
-      return new BvhData(
-        new[] { "Hips" },
-        new[] { -1 },
-        new float3[1],
-        new[] { 0 },
-        new[] { 3 },
-        new[] { BvhChannel.XPosition, BvhChannel.YPosition, BvhChannel.ZPosition },
-        steps.Length + 1, 1f, motion);
+      return PosedClip(new[] { "Hips" }, new[] { -1 }, new float3[1], 1f, positions.Length,
+        frame => positions[frame], (frame, joint) => quaternion.identity);
     }
 
-    private static FeatureExtractor HipsExtractor(BvhData data) =>
+    // A clip made of two functions: where the hips are in a frame, and how a joint is rotated in it.
+    public static SkeletonClip PosedClip(string[] names, int[] parents, float3[] offsets, float frameTime, int frameCount,
+      Func<int, float3> hipsPosition, Func<int, string, quaternion> rotation)
+    {
+      var hipsPositions = new float3[frameCount];
+      var rotations = new quaternion[frameCount * names.Length];
+      for (int frame = 0; frame < frameCount; frame++)
+      {
+        hipsPositions[frame] = hipsPosition(frame);
+        for (int joint = 0; joint < names.Length; joint++)
+          rotations[frame * names.Length + joint] = rotation(frame, names[joint]);
+      }
+
+      return new SkeletonClip(names, parents, offsets, frameTime, frameCount, Array.IndexOf(names, "Hips"), rotations, hipsPositions);
+    }
+
+    // x is the lean forward, y is the turn to the right, z lifts the right side.
+    public static quaternion Rotation(float3 degrees) => quaternion.EulerZXY(math.radians(degrees));
+
+    private static FeatureExtractor HipsExtractor(SkeletonClip data) =>
       new FeatureExtractor(data, Array.Empty<string>(), "Hips", Array.Empty<float>());
 
     // Useful frames from Frame_Cuts.csv, without the T-poses. Row 681 is frame 1008.
@@ -60,8 +68,8 @@ namespace MotionMatching.Tests
     private const int NeutralIdleFirstFrame = 655;
     private const int NeutralIdleLastFrame = 1555;
 
-    public static BvhData NeutralWalkClip() => ReadClip(WalkPath);
-    public static BvhData NeutralRunClip() => ReadClip(RunPath);
+    public static SkeletonClip NeutralWalkClip() => ReadClip(WalkPath);
+    public static SkeletonClip NeutralRunClip() => ReadClip(RunPath);
 
     // Walk, run and idle, the same clips as in the game. Nobody changes them, so the files are read only once.
     public static MotionClip[] NeutralClips() => _neutralClips ??= new[]
@@ -74,13 +82,13 @@ namespace MotionMatching.Tests
     public static FeatureDatabase NeutralWalk(float trajectoryWeight = 1f) =>
       new FeatureDatabase(FeetExtractor(NeutralWalkClip()), NeutralFirstFrame, NeutralLastFrame, trajectoryWeight);
 
-    public static FeatureExtractor FeetExtractor(BvhData data) =>
+    public static FeatureExtractor FeetExtractor(SkeletonClip data) =>
       new FeatureExtractor(data, new[] { "LeftAnkle", "RightAnkle" }, "Hips", new[] { 0.2f, 0.4f, 0.6f });
 
-    private static BvhData ReadClip(string path)
+    private static SkeletonClip ReadClip(string path)
     {
       Assume.That(File.Exists(path), $"{path} is not on this machine");
-      return BvhParser.ParseBvh(File.ReadAllText(path)).ToUnityInPlace();
+      return BvhParser.ParseBvh(File.ReadAllText(path)).ToUnityInPlace().ToSkeletonClip("Hips");
     }
   }
 }

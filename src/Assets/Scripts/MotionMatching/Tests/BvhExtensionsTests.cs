@@ -118,6 +118,109 @@ Frame Time: 0.016667
       Assert.AreEqual(0.98648898f, data.Motion[1], Tolerance, "Hips height in meters");
     }
 
+    // ---------- Skeleton clip ----------
+
+    [Test]
+    public void ToSkeletonClip_Skeleton_IsTheSame()
+    {
+      BvhData data = BvhParser.ParseBvh(BvhTestData.TwoBranchSkeleton).ToUnityInPlace();
+      SkeletonClip clip = data.ToSkeletonClip("Hips");
+
+      CollectionAssert.AreEqual(data.Names, clip.Names);
+      CollectionAssert.AreEqual(data.Parents, clip.Parents);
+      CollectionAssert.AreEqual(data.Offsets, clip.Offsets);
+      Assert.AreEqual(2, clip.FrameCount);
+      Assert.AreEqual(0.016667f, clip.FrameTime);
+      Assert.AreEqual(0, clip.HipsIndex);
+    }
+
+    // In frame 1 every joint has its own angles, so a rotation of another joint or of another frame is noticed.
+    [Test]
+    public void ToSkeletonClip_Rotations_KeepsEveryJointOfEveryFrame()
+    {
+      BvhData data = BvhParser.ParseBvh(BvhTestData.TwoBranchSkeleton).ToUnityInPlace();
+      SkeletonClip clip = data.ToSkeletonClip("Hips");
+
+      Assert.AreEqual(14, clip.Rotations.Length, "7 joints in 2 frames");
+      for (int joint = 0; joint < 7; joint++)
+      {
+        AssertRotation(quaternion.identity, clip.Rotations[joint], $"frame 0, {data.Names[joint]}");
+        AssertRotation(ForwardKinematics.GetLocalRotation(data, 1, joint), clip.Rotations[7 + joint], $"frame 1, {data.Names[joint]}");
+      }
+    }
+
+    [Test]
+    public void ToSkeletonClip_HipsPositions_OneForEveryFrame()
+    {
+      SkeletonClip clip = BvhParser.ParseBvh(BvhTestData.TwoBranchSkeleton).ToUnityInPlace().ToSkeletonClip("Hips");
+
+      Assert.AreEqual(2, clip.HipsPositions.Length);
+      AssertFloat3(new float3(0f, 0.9f, 0f), clip.HipsPositions[0], "frame 0");
+      AssertFloat3(new float3(-0.01f, 0.91f, 0.02f), clip.HipsPositions[1], "frame 1");
+    }
+
+    // The place of the hips is their offset plus their channels.
+    [Test]
+    public void ToSkeletonClip_HipsAreNotTheFirstJoint_AreFoundByName()
+    {
+      const string rootAboveHips = @"HIERARCHY
+ROOT Root
+{
+  OFFSET 0 0 0
+  CHANNELS 3 Yrotation Xrotation Zrotation
+  JOINT Pelvis
+  {
+    OFFSET 0 10 0
+    CHANNELS 6 Xposition Yposition Zposition Yrotation Xrotation Zrotation
+  }
+}
+MOTION
+Frames: 2
+Frame Time: 0.016667
+0 0 0 100 200 300 0 0 0
+0 0 0 110 220 330 0 0 0";
+
+      SkeletonClip clip = BvhParser.ParseBvh(rootAboveHips).ToUnityInPlace().ToSkeletonClip("Pelvis");
+
+      Assert.AreEqual(1, clip.HipsIndex);
+      AssertFloat3(new float3(-1f, 2.1f, 3f), clip.HipsPositions[0], "frame 0");
+      AssertFloat3(new float3(-1.1f, 2.3f, 3.3f), clip.HipsPositions[1], "frame 1");
+    }
+
+    // The name comes from the config, so a typo there must be easy to find.
+    [Test]
+    public void ToSkeletonClip_UnknownHips_ThrowsWithTheirName()
+    {
+      BvhData data = BvhParser.ParseBvh(BvhTestData.TwoBranchSkeleton);
+
+      var exception = Assert.Throws<InvalidDataException>(() => data.ToSkeletonClip("Pelvis"));
+      StringAssert.Contains("Pelvis", exception.Message);
+    }
+
+    // The game sees only the clip, so every joint must be where the file puts it.
+    [Test]
+    public void ToSkeletonClip_NeutralWalk_KeepsThePose()
+    {
+      Assume.That(File.Exists(FilePath), $"Dataset not found: {FilePath}");
+
+      BvhData data = BvhParser.ParseBvh(File.ReadAllText(FilePath)).ToUnityInPlace();
+      SkeletonClip clip = data.ToSkeletonClip("Hips");
+      var positions = new float3[data.Parents.Length];
+      var rotations = new quaternion[data.Parents.Length];
+
+      for (int frame = 0; frame < data.FrameCount; frame += 15)
+      {
+        var expected = Compute(data, frame);
+        ForwardKinematics.ComputePose(clip, frame, positions, rotations);
+
+        for (int joint = 0; joint < positions.Length; joint++)
+        {
+          AssertFloat3(expected.positions[joint], positions[joint], $"frame {frame}, {data.Names[joint]}");
+          AssertRotation(expected.rotations[joint], rotations[joint], $"frame {frame}, {data.Names[joint]}");
+        }
+      }
+    }
+
     // ---------- Helpers ----------
 
     private static (float3[] positions, quaternion[] rotations) Compute(in BvhData data, int frame)

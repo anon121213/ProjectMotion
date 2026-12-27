@@ -1,5 +1,5 @@
 using System;
-using MotionMatching.Bvh;
+using MotionMatching.Animation;
 using MotionMatching.Databases;
 using MotionMatching.Features;
 using NUnit.Framework;
@@ -108,7 +108,7 @@ namespace MotionMatching.Tests
     // ---------- Helpers ----------
 
     // Three clips, one of them has another skeleton. Clip 0 is always right, the others are compared with it.
-    private static void AssertThrows(int badClip, string whatDiffers, BvhData badSkeleton)
+    private static void AssertThrows(int badClip, string whatDiffers, SkeletonClip badSkeleton)
     {
       MotionClip[] clips = { Clip(Body()), Clip(Body()), Clip(Body()) };
       clips[badClip] = Clip(badSkeleton);
@@ -122,14 +122,13 @@ namespace MotionMatching.Tests
     private static MotionDatabase Build(params MotionClip[] clips) =>
       new MotionDatabase(clips, Array.Empty<string>(), "Hips", Array.Empty<float>());
 
-    private static MotionClip Clip(BvhData data) => new MotionClip(data, 1, 3);
+    private static MotionClip Clip(SkeletonClip data) => new MotionClip(data, 1, 3);
 
-    private static BvhData Body() => Skeleton(new[] { "Hips", "LeftFoot", "RightFoot" }, new[] { -1, 0, 0 });
+    private static SkeletonClip Body() => Skeleton(new[] { "Hips", "LeftFoot", "RightFoot" }, new[] { -1, 0, 0 });
 
-    // Nobody moves: the joints have no channels, and four frames last one second each.
-    private static BvhData Skeleton(string[] names, int[] parents) =>
-      new BvhData(names, parents, new float3[names.Length], new int[names.Length], new int[names.Length],
-        Array.Empty<BvhChannel>(), 4, 1f, Array.Empty<float>());
+    // Nobody moves, and four frames last one second each.
+    private static SkeletonClip Skeleton(string[] names, int[] parents) =>
+      PosedClip(names, parents, new float3[names.Length], 1f, 4, frame => float3.zero, (frame, joint) => quaternion.identity);
 
     private static float HipsSpeed(FeatureExtractor extractor)
     {

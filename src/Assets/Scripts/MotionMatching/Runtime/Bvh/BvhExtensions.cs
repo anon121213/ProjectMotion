@@ -1,3 +1,6 @@
+using System;
+using System.IO;
+using MotionMatching.Animation;
 using Unity.Mathematics;
 
 namespace MotionMatching.Bvh
@@ -38,6 +41,31 @@ namespace MotionMatching.Bvh
       }
 
       return bvhData;
+    }
+
+    public static SkeletonClip ToSkeletonClip(this BvhData data, string hipsName)
+    {
+      var hipsPositions = new float3[data.FrameCount];
+      var allRotations = new quaternion[data.Parents.Length * data.FrameCount];
+      
+      var positions = new float3[data.Parents.Length];
+      var rotations = new quaternion[data.Parents.Length];
+      
+      var hipsIndex = Array.IndexOf(data.Names, hipsName);
+
+      if (hipsIndex == -1)
+        throw new InvalidDataException($"Joint name {hipsName} not found.");
+      
+      for (var frame = 0; frame < data.FrameCount; frame++)
+      {
+        ForwardKinematics.ReadLocalPose(data, frame, positions, rotations);
+        hipsPositions[frame] = positions[hipsIndex];
+
+        for (var joint = 0; joint < data.Parents.Length; joint++) 
+          allRotations[rotations.Length * frame + joint] = rotations[joint];
+      }
+      
+      return new SkeletonClip(data.Names, data.Parents, data.Offsets, data.FrameTime, data.FrameCount, hipsIndex, allRotations, hipsPositions);
     }
   }
 }

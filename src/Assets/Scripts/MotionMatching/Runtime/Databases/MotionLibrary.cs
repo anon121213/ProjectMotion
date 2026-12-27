@@ -20,8 +20,8 @@ namespace MotionMatching.Databases
       for (var i = 0; i < config.MotionData.Length; i++)
       {
         var text = File.ReadAllText(config.MotionData[i].Path);
-        var bvhData = BvhParser.ParseBvh(text).ToUnityInPlace();
-        clips[i] = new MotionClip(bvhData, config.MotionData[i].FirstFrame, config.MotionData[i].LastFrame);
+        var clip = BvhParser.ParseBvh(text).ToUnityInPlace().ToSkeletonClip(config.HipsName);
+        clips[i] = new MotionClip(clip, config.MotionData[i].FirstFrame, config.MotionData[i].LastFrame);
       }
       
       var dataBase = new MotionDatabase(clips, config.JointNames, config.HipsName, config.TrajectoryTimes);

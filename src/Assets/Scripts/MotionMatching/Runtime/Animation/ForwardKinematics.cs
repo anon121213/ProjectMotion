@@ -13,15 +13,15 @@ namespace MotionMatching.Animation
 
     public static void ReadLocalPose(in BvhData data, int frame, float3[] positions, quaternion[] rotations)
     {
-      int motionStartIndex = frame * data.ChannelTypes.Length;
-      for (int joint = 0; joint < data.Parents.Length; joint++)
+      var motionStartIndex = frame * data.ChannelTypes.Length;
+      for (var joint = 0; joint < data.Parents.Length; joint++)
       {
-        float3 position = data.Offsets[joint];
-        quaternion rotation = GetLocalRotation(data, frame, joint);
+        var position = data.Offsets[joint];
+        var rotation = GetLocalRotation(data, frame, joint);
 
-        for (int channel = 0; channel < data.ChannelCount[joint]; channel++)
+        for (var channel = 0; channel < data.ChannelCount[joint]; channel++)
         {
-          int channelIndex = data.ChannelStart[joint] + channel;
+          var channelIndex = data.ChannelStart[joint] + channel;
 
           switch (data.ChannelTypes[channelIndex])
           {
@@ -44,14 +44,34 @@ namespace MotionMatching.Animation
       }
     }
 
+    public static void ComputePose(in SkeletonClip data, int frame, float3[] positions, quaternion[] rotations)
+    {
+      ReadLocalPose(data, frame, positions, rotations);
+      LocalToWorld(data.Parents, positions, rotations);
+    }
+
+    public static void ReadLocalPose(in SkeletonClip data, int frame, float3[] positions, quaternion[] rotations)
+    {
+      for (var joint = 0; joint < data.Parents.Length; joint++)
+      {
+        var position = data.Offsets[joint];
+        var rotation = data.Rotations[rotations.Length * frame + joint];
+
+        positions[joint] = position;
+        rotations[joint] = rotation;
+      }
+
+      positions[data.HipsIndex] = data.HipsPositions[frame];
+    }
+
     public static void LocalToWorld(int[] parents, float3[] positions, quaternion[] rotations)
     {
-      for (int joint = 0; joint < parents.Length; joint++)
+      for (var joint = 0; joint < parents.Length; joint++)
       {
-        int parent = parents[joint];
-        float3 position = positions[joint];
-        quaternion rotation = rotations[joint];
-        
+        var parent = parents[joint];
+        var position = positions[joint];
+        var rotation = rotations[joint];
+
         if (parent >= 0)
         {
           position = positions[parent] + math.mul(rotations[parent], position);
@@ -65,25 +85,28 @@ namespace MotionMatching.Animation
 
     public static quaternion GetLocalRotation(in BvhData data, int frame, int joint)
     {
-      int motionStartIndex = frame * data.ChannelTypes.Length;
+      var motionStartIndex = frame * data.ChannelTypes.Length;
       quaternion rotation = quaternion.identity;
 
-      for (int channel = 0; channel < data.ChannelCount[joint]; channel++)
+      for (var channel = 0; channel < data.ChannelCount[joint]; channel++)
       {
-        int channelIndex = data.ChannelStart[joint] + channel;
+        var channelIndex = data.ChannelStart[joint] + channel;
 
         switch (data.ChannelTypes[channelIndex])
         {
           case BvhChannel.XRotation:
-            rotation = math.mul(rotation, quaternion.RotateX(math.radians(data.Motion[motionStartIndex + channelIndex])));
+            rotation = math.mul(rotation,
+              quaternion.RotateX(math.radians(data.Motion[motionStartIndex + channelIndex])));
             break;
 
           case BvhChannel.YRotation:
-            rotation = math.mul(rotation, quaternion.RotateY(math.radians(data.Motion[motionStartIndex + channelIndex])));
+            rotation = math.mul(rotation,
+              quaternion.RotateY(math.radians(data.Motion[motionStartIndex + channelIndex])));
             break;
 
           case BvhChannel.ZRotation:
-            rotation = math.mul(rotation, quaternion.RotateZ(math.radians(data.Motion[motionStartIndex + channelIndex])));
+            rotation = math.mul(rotation,
+              quaternion.RotateZ(math.radians(data.Motion[motionStartIndex + channelIndex])));
             break;
         }
       }

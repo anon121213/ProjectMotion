@@ -1,5 +1,4 @@
 using System;
-using MotionMatching.Bvh;
 using MotionMatching.Features;
 using NUnit.Framework;
 
@@ -112,6 +111,6 @@ namespace MotionMatching.Tests
     private static MotionClip[] ThreeClips() => new[] { Clip(5, 7), Clip(1, 1), Clip(10, 13) };
 
     // Only the frame numbers matter here, so the clip has no motion.
-    private static MotionClip Clip(int firstFrame, int lastFrame) => new MotionClip(default(BvhData), firstFrame, lastFrame);
+    private static MotionClip Clip(int firstFrame, int lastFrame) => new MotionClip(null, firstFrame, lastFrame);
   }
 }

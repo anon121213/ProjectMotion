@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using MotionMatching.Animation;
-using MotionMatching.Bvh;
 using Unity.Mathematics;
 
 namespace MotionMatching.Features
@@ -13,7 +12,7 @@ namespace MotionMatching.Features
     private const int FeaturesPerJoint = 6;
     private const int FeaturesPerSpeed = 3;
     
-    private readonly BvhData _data;
+    private readonly SkeletonClip _data;
     private readonly float3[] _positions;
     private readonly float3[] _previousPositions;
     private readonly float3[] _nextPositions;
@@ -37,7 +36,7 @@ namespace MotionMatching.Features
     public int TrajectoryStart => 
       HipsVelocityStart + FeaturesPerSpeed;
 
-    public FeatureExtractor(BvhData data, string[] jointNames, string hipsName, float[] trajectoryTimes)
+    public FeatureExtractor(SkeletonClip data, string[] jointNames, string hipsName, float[] trajectoryTimes)
     {
       _data = data;
       _positions = new float3[data.Parents.Length];

@@ -162,7 +162,68 @@ namespace MotionMatching.Tests
         AssertRotation(expected.rotations[joint], rotations[joint], data.Names[joint]);
     }
 
+    // ---------- Skeleton clip ----------
+
+    // The rotations lie frame after frame, three joints in each.
+    [TestCase(0, 0f, 10f, 20f)]
+    [TestCase(1, 30f, 40f, 50f)]
+    [TestCase(2, 60f, 70f, 80f)]
+    public void ReadLocalPose_SkeletonClip_TakesRotationsOfThatFrame(int frame, float root, float hips, float knee)
+    {
+      var rotations = new quaternion[3];
+      ForwardKinematics.ReadLocalPose(SmallClip(), frame, new float3[3], rotations);
+
+      AssertRotation(Turn(root), rotations[0], "Root");
+      AssertRotation(Turn(hips), rotations[1], "Hips");
+      AssertRotation(Turn(knee), rotations[2], "Knee");
+    }
+
+    // The bones keep their length in every frame. The place of the hips is already full, their offset is not added to it.
+    [TestCase(0, 100f)]
+    [TestCase(1, 200f)]
+    [TestCase(2, 300f)]
+    public void ReadLocalPose_SkeletonClip_OnlyTheHipsMove(int frame, float hipsHeight)
+    {
+      var positions = new float3[3];
+      ForwardKinematics.ReadLocalPose(SmallClip(), frame, positions, new quaternion[3]);
+
+      AssertPositions(new[] { new float3(1f, 2f, 3f), new float3(-5f, hipsHeight, 7f), new float3(0f, -40f, 0f) },
+        positions, SmallClip().Names);
+    }
+
+    [TestCase(0)]
+    [TestCase(1)]
+    public void ComputePose_SkeletonClip_IsTheSamePoseAsFromBvh(int frame)
+    {
+      BvhData data = BvhParser.ParseBvh(BvhTestData.TwoBranchSkeleton);
+      var expected = Compute(data, frame);
+      var positions = new float3[data.Parents.Length];
+      var rotations = new quaternion[data.Parents.Length];
+
+      ForwardKinematics.ComputePose(data.ToSkeletonClip("Hips"), frame, positions, rotations);
+
+      AssertPositions(expected.positions, positions, data.Names);
+      for (int joint = 0; joint < rotations.Length; joint++)
+        AssertRotation(expected.rotations[joint], rotations[joint], data.Names[joint]);
+    }
+
     // ---------- Helpers ----------
+
+    // Three joints, three frames. The hips are joint 1 and have an offset of their own.
+    private static SkeletonClip SmallClip() => new SkeletonClip(
+      new[] { "Root", "Hips", "Knee" },
+      new[] { -1, 0, 1 },
+      new[] { new float3(1f, 2f, 3f), new float3(0f, 9f, 0f), new float3(0f, -40f, 0f) },
+      0.016667f, 3, 1,
+      new[]
+      {
+        Turn(0f), Turn(10f), Turn(20f),
+        Turn(30f), Turn(40f), Turn(50f),
+        Turn(60f), Turn(70f), Turn(80f)
+      },
+      new[] { new float3(-5f, 100f, 7f), new float3(-5f, 200f, 7f), new float3(-5f, 300f, 7f) });
+
+    private static quaternion Turn(float degrees) => quaternion.RotateY(math.radians(degrees));
 
     // One joint with a rotation first, no Yposition, and a single frame: Y = 45 deg, X = 1, Z = 2.
     private static string SingleJoint(string offset) => $@"HIERARCHY

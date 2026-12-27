@@ -1,5 +1,5 @@
 using System;
-using MotionMatching.Bvh;
+using MotionMatching.Animation;
 using MotionMatching.Features;
 using NUnit.Framework;
 using Unity.Mathematics;
@@ -235,8 +235,8 @@ namespace MotionMatching.Tests
     [Test]
     public void NeutralWalkAndRun_EveryRowIsFromItsOwnFile()
     {
-      BvhData walk = NeutralWalkClip();
-      BvhData run = NeutralRunClip();
+      SkeletonClip walk = NeutralWalkClip();
+      SkeletonClip run = NeutralRunClip();
       FeatureExtractor[] extractors = { FeetExtractor(walk), FeetExtractor(run) };
       var database = new FeatureDatabase(extractors, new MotionClips(new[]
       {
@@ -261,8 +261,8 @@ namespace MotionMatching.Tests
     // Two clips, so the weight goes through the constructor for several clips. One frame lasts one second.
     private static FeatureDatabase WithTrajectory(float weight)
     {
-      BvhData first = HipsClip(new float3(1f, 0f, 1f), new float3(-2f, 1f, 3f), new float3(4f, 0f, 2f), new float3(0f, 2f, 7f));
-      BvhData second = HipsClip(new float3(3f, 0f, -1f), new float3(5f, 1f, 0f), new float3(-1f, 0f, 4f));
+      SkeletonClip first = HipsClip(new float3(1f, 0f, 1f), new float3(-2f, 1f, 3f), new float3(4f, 0f, 2f), new float3(0f, 2f, 7f));
+      SkeletonClip second = HipsClip(new float3(3f, 0f, -1f), new float3(5f, 1f, 0f), new float3(-1f, 0f, 4f));
 
       return new FeatureDatabase(
         new[] { TrajectoryExtractor(first), TrajectoryExtractor(second) },
@@ -270,7 +270,7 @@ namespace MotionMatching.Tests
         weight);
     }
 
-    private static FeatureExtractor TrajectoryExtractor(BvhData data) =>
+    private static FeatureExtractor TrajectoryExtractor(SkeletonClip data) =>
       new FeatureExtractor(data, Array.Empty<string>(), "Hips", new[] { 1f });
 
     private static void AssertRowIsFrame(FeatureDatabase database, int row, FeatureExtractor extractor, int frame)

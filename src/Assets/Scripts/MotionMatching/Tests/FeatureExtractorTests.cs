@@ -1,7 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using MotionMatching.Bvh;
+using MotionMatching.Animation;
 using MotionMatching.Features;
 using NUnit.Framework;
 using Unity.Mathematics;
@@ -12,7 +11,6 @@ namespace MotionMatching.Tests
   {
     private const float Tolerance = 1e-4f;
     private const float FrameTime = 0.5f;
-    private const string FilePath = "../Data/100STYLE/Neutral/Neutral_FW.bvh";
 
     // Two joints with position and velocity, the hips velocity, two trajectory points.
     private const int FeatureCount = 23;
@@ -36,6 +34,9 @@ namespace MotionMatching.Tests
 
     // The feet of the future frames are not features, so they stay far away to be noticed if they get in.
     private static readonly float3 Far = new float3(7f, 3f, -4f);
+
+    // Two bones reach every point of these tests.
+    private const float BoneLength = 6f;
 
     // The same step in the character space, meters and meters per second.
     private static readonly float[] StepFeatures =
@@ -88,7 +89,7 @@ namespace MotionMatching.Tests
       var room = new float3(-3f, 0f, 5f);
       float3 Place(float3 point) => room + math.mul(quaternion.RotateY(math.radians(turn)), point);
 
-      BvhData data = Clip(FrameTime,
+      SkeletonClip data = Clip(FrameTime,
         Frame(Place(HipsBefore), Place(LeftFoot), Place(RightBefore), turn + 30f, lean + 5f),
         Frame(Place(HipsAfter), Place(LeftFoot), Place(RightAfter), turn, lean),
         Frame(Place(HipsNext), Far, Far, turn + TurnNext, lean + 7f),
@@ -112,7 +113,7 @@ namespace MotionMatching.Tests
     [Test]
     public void Extract_Velocity_UsesPreviousFrame()
     {
-      BvhData data = Clip(FrameTime,
+      SkeletonClip data = Clip(FrameTime,
         Frame(Far, Far, Far),
         Frame(HipsBefore, LeftFoot, RightBefore),
         Frame(HipsAfter, LeftFoot, RightAfter),
@@ -141,7 +142,7 @@ namespace MotionMatching.Tests
     public void Extract_TrajectoryTime_IsRoundedToNearestFrame(float time, int expectedFrames)
     {
       const float metersPerFrame = 0.1f;
-      var frames = new float[40][];
+      var frames = new Points[40];
       for (int i = 0; i < frames.Length; i++)
         frames[i] = Frame(new float3(0f, 0.9f, i * metersPerFrame), Far, Far);
 
@@ -231,7 +232,7 @@ namespace MotionMatching.Tests
     [TestCase("leftfoot")]
     public void Constructor_UnknownJoint_ThrowsWithItsName(string joint)
     {
-      BvhData data = StepClip(FrameTime);
+      SkeletonClip data = StepClip(FrameTime);
 
       var exception = Assert.Throws<InvalidDataException>(() =>
         new FeatureExtractor(data, new[] { joint }, "Hips", Times(FrameTime)));
@@ -241,7 +242,7 @@ namespace MotionMatching.Tests
     [Test]
     public void Constructor_UnknownHips_ThrowsWithItsName()
     {
-      BvhData data = StepClip(FrameTime);
+      SkeletonClip data = StepClip(FrameTime);
 
       var exception = Assert.Throws<InvalidDataException>(() =>
         new FeatureExtractor(data, Feet, "Pelvis", Times(FrameTime)));
@@ -284,58 +285,67 @@ namespace MotionMatching.Tests
     // ---------- Helpers ----------
 
     // One joint: 9 numbers, then 12 of the trajectory.
-    private static FeatureExtractor NeutralWalk()
-    {
-      Assume.That(File.Exists(FilePath), $"{FilePath} is not on this machine");
-      BvhData data = BvhParser.ParseBvh(File.ReadAllText(FilePath)).ToUnityInPlace();
-      return new FeatureExtractor(data, new[] { "RightAnkle" }, "Hips", new[] { 0.2f, 0.4f, 0.6f });
-    }
+    private static FeatureExtractor NeutralWalk() =>
+      new FeatureExtractor(FeatureTestData.NeutralWalkClip(), new[] { "RightAnkle" }, "Hips", new[] { 0.2f, 0.4f, 0.6f });
 
     // One and two frames ahead.
     private static float[] Times(float frameTime) => new[] { frameTime, 2f * frameTime };
 
-    private static float[] Extract(BvhData data, string[] joints, int frame)
+    private static float[] Extract(SkeletonClip data, string[] joints, int frame)
     {
       var features = new float[FeatureCount];
       new FeatureExtractor(data, joints, "Hips", Times(data.FrameTime)).Extract(frame, features);
       return features;
     }
 
-    private static BvhData StepClip(float frameTime) => Clip(frameTime,
+    private static SkeletonClip StepClip(float frameTime) => Clip(frameTime,
       Frame(HipsBefore, LeftFoot, RightBefore),
       Frame(HipsAfter, LeftFoot, RightAfter),
       Frame(HipsNext, Far, Far, TurnNext),
       Frame(HipsLater, Far, Far, TurnLater));
 
-    private static float[] Frame(float3 hips, float3 left, float3 right, float turn = 0f, float lean = 0f) => new[]
+    // Where the hips and the feet are in one frame, in the room, and how the hips are turned.
+    private struct Points
     {
-      hips.x, hips.y, hips.z, turn, lean,
-      left.x, left.y, left.z,
-      right.x, right.y, right.z,
-    };
-
-    // Every joint hangs right under a root that stays at the origin, so channel values are points in the room.
-    // The hips are joint 1 here: the first joint of a skeleton is not always the hips.
-    private static BvhData Clip(float frameTime, params float[][] frames)
-    {
-      var motion = new List<float>();
-      foreach (float[] frame in frames)
-        motion.AddRange(frame);
-
-      return new BvhData(
-        new[] { "Root", "Hips", "LeftFoot", "RightFoot" },
-        new[] { -1, 0, 0, 0 },
-        new float3[4],
-        new[] { 0, 0, 5, 8 },
-        new[] { 0, 5, 3, 3 },
-        new[]
-        {
-          BvhChannel.XPosition, BvhChannel.YPosition, BvhChannel.ZPosition, BvhChannel.YRotation, BvhChannel.XRotation,
-          BvhChannel.XPosition, BvhChannel.YPosition, BvhChannel.ZPosition,
-          BvhChannel.XPosition, BvhChannel.YPosition, BvhChannel.ZPosition,
-        },
-        frames.Length, frameTime, motion.ToArray());
+      public float3 Hips;
+      public float3 Left;
+      public float3 Right;
+      public quaternion HipsRotation;
     }
+
+    private static Points Frame(float3 hips, float3 left, float3 right, float turn = 0f, float lean = 0f) =>
+      new Points { Hips = hips, Left = left, Right = right, HipsRotation = FeatureTestData.Rotation(new float3(lean, turn, 0f)) };
+
+    // The first joint of a skeleton is not always the hips: here it is a root that stays at the origin.
+    // Only the hips can be moved, other joints can only be turned. So a foot is the end of a leg of two bones,
+    // which hangs under the root and bends until the foot is at its point.
+    private static SkeletonClip Clip(float frameTime, params Points[] frames)
+    {
+      var bone = new float3(0f, 0f, BoneLength);
+      return FeatureTestData.PosedClip(
+        new[] { "Root", "Hips", "LeftLeg", "LeftKnee", "LeftFoot", "RightLeg", "RightKnee", "RightFoot" },
+        new[] { -1, 0, 0, 2, 3, 0, 5, 6 },
+        new[] { float3.zero, float3.zero, float3.zero, bone, bone, float3.zero, bone, bone },
+        frameTime, frames.Length,
+        frame => frames[frame].Hips,
+        (frame, joint) => joint switch
+        {
+          "Hips" => frames[frame].HipsRotation,
+          "LeftLeg" => LegRotation(frames[frame].Left),
+          "LeftKnee" => KneeRotation(frames[frame].Left),
+          "RightLeg" => LegRotation(frames[frame].Right),
+          "RightKnee" => KneeRotation(frames[frame].Right),
+          _ => quaternion.identity
+        });
+    }
+
+    // The leg looks at the point and leans back by half of the knee, so the foot stays on the line to the point.
+    private static quaternion LegRotation(float3 foot) =>
+      math.mul(quaternion.LookRotation(math.normalize(foot), math.up()), quaternion.RotateX(-HalfKnee(foot)));
+
+    private static quaternion KneeRotation(float3 foot) => quaternion.RotateX(2f * HalfKnee(foot));
+
+    private static float HalfKnee(float3 foot) => math.acos(math.length(foot) / (2f * BoneLength));
 
     private static void AssertFeatures(float[] expected, float[] actual)
     {
