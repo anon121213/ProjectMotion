@@ -13,16 +13,20 @@ MonoBehaviour:
   m_Name: MMBaseCharacterConfig
   m_EditorClassIdentifier: MM.Runtime::MotionMatching.Databases.MotionMatchingConfig
   <MotionData>k__BackingField:
-  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FW.bvh
+  - <Asset>k__BackingField: {fileID: 11400000, guid: fe43bd5a6339149948e435c1a04cfdee, type: 2}
+    <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FW.bvh
     <FirstFrame>k__BackingField: 327
     <LastFrame>k__BackingField: 7445
-  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FR.bvh
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 5c743fac31c4c478aa43ed4407d0956e, type: 2}
+    <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FR.bvh
     <FirstFrame>k__BackingField: 357
     <LastFrame>k__BackingField: 4227
-  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_ID.bvh
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 99a058b17d2d940ff9afacd6d99f36ac, type: 2}
+    <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_ID.bvh
     <FirstFrame>k__BackingField: 655
     <LastFrame>k__BackingField: 1555
-  - <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_TR1.bvh
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 954ab2f3b3efc4c64a65a499b4f15aa5, type: 2}
+    <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_TR1.bvh
     <FirstFrame>k__BackingField: 304
     <LastFrame>k__BackingField: 6775
   <HipsName>k__BackingField: Hips

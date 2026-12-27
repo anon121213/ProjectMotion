@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using MotionMatching.Bvh;
 using MotionMatching.Features;
 
 namespace MotionMatching.Databases
@@ -19,8 +17,10 @@ namespace MotionMatching.Databases
 
       for (var i = 0; i < config.MotionData.Length; i++)
       {
-        var text = File.ReadAllText(config.MotionData[i].Path);
-        var clip = BvhParser.ParseBvh(text).ToUnityInPlace().ToSkeletonClip(config.HipsName);
+        if (config.MotionData[i].Asset == null)
+          throw new Exception($"Motion asset {config.MotionData[i].Path} is missing, you need to bake firs");
+        
+        var clip = config.MotionData[i].Asset.Clip;
         clips[i] = new MotionClip(clip, config.MotionData[i].FirstFrame, config.MotionData[i].LastFrame);
       }
       
