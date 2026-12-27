@@ -1,6 +1,7 @@
 using System;
 using Infrastructure.Input;
 using MotionMatching.Characters;
+using MotionMatching.Databases;
 using UnityEngine;
 using VContainer.Unity;
 
@@ -13,18 +14,20 @@ namespace Gameplay.Player
     
     private readonly IInputService _inputService;
     private readonly MotionMatchingCharacter _mmCharacter;
+    private readonly MotionLibrary _library;
 
-    public Player(IInputService inputService, MotionMatchingCharacter mmCharacter)
+    public Player(IInputService inputService, MotionMatchingCharacter mmCharacter, MotionLibrary library)
     {
       _inputService = inputService;
       _mmCharacter = mmCharacter;
+      _library = library;
     }
 
     public void Initialize()
     {
       _inputService.Enable();
       _inputService.OnMove += OnMove;
-      _mmCharacter.Initialize();
+      _mmCharacter.Initialize(_library);
     }
 
     public void Tick()

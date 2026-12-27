@@ -2,6 +2,7 @@ using Gameplay.Player;
 using Infrastructure.Configs;
 using Infrastructure.Input;
 using MotionMatching.Characters;
+using MotionMatching.Databases;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -17,7 +18,6 @@ namespace Infrastructure.installers
       RegisterServices(builder);
       
       builder.RegisterInstance(_motionMatchingCharacter);
-      
       builder.RegisterEntryPoint<Player>();
       builder.RegisterEntryPoint<Bootstrapper>();
     }
@@ -29,6 +29,7 @@ namespace Infrastructure.installers
       builder.Register<ISceneLoader, SceneLoader>(Lifetime.Singleton);
       builder.Register<IObjectPool, ObjectPool>(Lifetime.Singleton);
       builder.Register<InputService, InputService>(Lifetime.Singleton).AsImplementedInterfaces();
+      builder.Register<MotionLibrary>(Lifetime.Singleton);
     }
   }
 }

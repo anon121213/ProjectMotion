@@ -1,4 +1,3 @@
-using MotionMatching.Characters;
 using UnityEngine;
 
 namespace MotionMatching.Databases

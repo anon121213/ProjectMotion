@@ -27,6 +27,14 @@ namespace MotionMatching.Databases
       
       for (var i = 0; i < clips.Length; i++) 
         Extractors[i] = new FeatureExtractor(clips[i].Data, jointNames, hipsName, TrajectoryTimes);
+
+      for (var i = 1; i < clips.Length; i++)
+        if (!clips[0].Data.Names.AsSpan().SequenceEqual(clips[i].Data.Names.AsSpan()))
+          throw new Exception($"Clip {i} has other joint names than clip 0. All clips of one database must share one skeleton.");
+
+      for (var i = 1; i < clips.Length; i++)
+        if (!clips[0].Data.Parents.AsSpan().SequenceEqual(clips[i].Data.Parents.AsSpan()))
+          throw new Exception($"Clip {i} has other joint parents than clip 0. All clips of one database must share one skeleton.");
       
       FeatureDatabase = new FeatureDatabase(Extractors, MotionClips, TrajectoryWeight);
       HipsIndex = Array.IndexOf(clips[0].Data.Names, hipsName);

@@ -1,5 +1,4 @@
 using System;
-using MotionMatching.Bvh;
 using MotionMatching.Characters;
 using MotionMatching.Features;
 using Unity.Mathematics;
@@ -11,7 +10,6 @@ namespace MotionMatching.Preview
   {
     private MotionMatchingCharacter _motionMatchingCharacter;
     
-    private BvhData BvhData => _motionMatchingCharacter.BvhData;
     private quaternion RootHeading =>  _motionMatchingCharacter.RootHeading;
     private float3 RootPosition =>  _motionMatchingCharacter.RootPosition;
     private ReadOnlySpan<float> TrajectoryTimes =>  _motionMatchingCharacter.TrajectoryTimes;
@@ -36,18 +34,18 @@ namespace MotionMatching.Preview
       
       for (var i = 0; i < positions.Length; i++)
       {
-        if (BvhData.Parents[i] == -1)
+        if (_motionMatchingCharacter.Parents[i] == -1)
           continue;
         
         var color = Color.green;
 
-        if (BvhData.Names[i].Contains("right", StringComparison.OrdinalIgnoreCase))
+        if (_motionMatchingCharacter.Names[i].Contains("right", StringComparison.OrdinalIgnoreCase))
           color = Color.red;
-        else if (BvhData.Names[i].Contains("left", StringComparison.OrdinalIgnoreCase))
+        else if (_motionMatchingCharacter.Names[i].Contains("left", StringComparison.OrdinalIgnoreCase))
           color = Color.blue;
 
         var world = CharacterSpace.GetWorldPosition(positions[i], RootPosition, RootHeading);
-        var nextWorld = CharacterSpace.GetWorldPosition(positions[BvhData.Parents[i]], RootPosition, RootHeading);
+        var nextWorld = CharacterSpace.GetWorldPosition(positions[_motionMatchingCharacter.Parents[i]], RootPosition, RootHeading);
         
         Debug.DrawLine(world, nextWorld, color);
       }
