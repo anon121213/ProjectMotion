@@ -12,8 +12,9 @@ namespace Gameplay.Player
     private readonly IInputService _inputService;
     private readonly MotionMatchingCharacter _mmCharacter;
     private readonly MotionLibrary _library;
+    private readonly PlayerConfig _playerConfig;
     
-    private PlayerConfig _playerConfig;
+    private Vector2 _velocity;
 
     public Player(IInputService inputService, PlayerConfig playerConfig, MotionMatchingCharacter mmCharacter, MotionLibrary library)
     {
@@ -33,15 +34,14 @@ namespace Gameplay.Player
 
     public void Tick()
     {
-      _mmCharacter.Tick();
-      OnMove(_inputService.MoveVector);
-    }
-
-    private void OnMove(Vector2 velocity)
-    {
-      var normalizedVelocity = velocity.normalized;
+      var normalizedVelocity = _inputService.MoveVector.normalized;
       var speed = _inputService.IsSprinting ? _playerConfig.RunSpeed : _playerConfig.WalkSpeed;
-      _mmCharacter.SetVelocity(normalizedVelocity * speed);
+      var target = normalizedVelocity * speed;
+      var difference = _velocity - normalizedVelocity * speed;
+      difference *= Mathf.Pow(0.5f, Time.deltaTime / _playerConfig.VelocityHalfLife);
+      _velocity = target + difference;
+      _mmCharacter.SetVelocity(_velocity);
+      _mmCharacter.Tick();
     }
 
     private void OnSprint(bool isSprinting)

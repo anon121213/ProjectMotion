@@ -20,3 +20,4 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 24076449f1cf34047b7acf43011337d6, type: 2}
   <WalkSpeed>k__BackingField: 2.1
   <RunSpeed>k__BackingField: 5.5
+  <VelocityHalfLife>k__BackingField: 0.15

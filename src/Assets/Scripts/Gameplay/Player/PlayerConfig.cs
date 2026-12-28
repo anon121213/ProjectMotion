@@ -10,5 +10,6 @@ namespace Gameplay.Player
     [field: SerializeField] public MotionSet[] WalkMotionSets { get; private set; }
     [field: SerializeField] public float WalkSpeed { get; private set; }
     [field: SerializeField] public float RunSpeed { get; private set; }
+    [field: SerializeField] public float VelocityHalfLife { get; private set; }
   }
 }

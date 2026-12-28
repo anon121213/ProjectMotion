@@ -13,7 +13,7 @@ namespace MotionMatching
     private const float OffsetHalfLife = 0.1f;
     private const float SkipFrameTimeDifference = 0.2f;
     private const float RecentlyPlayedTime = 0.5f;
-    private const float SwitchThreshold = 1.3f;
+    private const float SwitchThreshold = 2f;
     
     private SkeletonClip _clip;
     
@@ -100,7 +100,7 @@ namespace MotionMatching
       RememberPlayed(deltaTime);
       
       var clipHeading = ReadClipPose(_currentFrame, _positions, _rotations);
-      ReadClipPose(math.min(_currentFrame + 1, _lastFrame), _nextPositions, _nextRotations);
+      ReadClipPose(math.min(_currentFrame + 1, _clip.FrameCount - 1), _nextPositions, _nextRotations);
         
       SmoothPose(deltaTime);
       
@@ -132,11 +132,13 @@ namespace MotionMatching
 
       if (_currentFrame >= _clip.FrameCount || _currentFrame > _lastFrame)
       {
-        _currentFrame = _firstFrame;
-        _time = 0;
+        _currentFrame = _lastFrame;
+        _time = (_lastFrame - _firstFrame) * _clip.FrameTime;
         _frameFraction = 0;
-        StartTransition(_firstFrame);
       }
+      
+      if (_currentFrame == _lastFrame)
+        _timeSinceSearch = SearchInterval;
     }
 
     private void SmoothPose(float deltaTime)
@@ -196,6 +198,8 @@ namespace MotionMatching
       
       if (_timeSinceSearch < SearchInterval) 
         return;
+      
+      var clipEnded = _currentFrame == _lastFrame;
 
       var row = _database.MotionClips.GetRow(_clipIndex, _currentFrame);
       MotionSearch.BuildQuery(_database.FeatureDatabase, row, _database.Extractors[0].TrajectoryStart, _trajectory, _query);
@@ -203,6 +207,12 @@ namespace MotionMatching
       
       if (best < 0)
       {
+        if (clipEnded)
+        {
+          _time = 0;
+          StartTransition(_firstFrame);
+        }
+        
         _timeSinceSearch = 0;
         return;
       }
@@ -210,7 +220,7 @@ namespace MotionMatching
       var cost = MotionSearch.GetCost(_query, _database.FeatureDatabase.GetRow(row));
       var bestCost = MotionSearch.GetCost(_query, _database.FeatureDatabase.GetRow(best));
 
-      if (cost <= bestCost * SwitchThreshold)
+      if (cost <= bestCost * SwitchThreshold && !clipEnded)
       {
         _timeSinceSearch = 0; 
         return;
@@ -218,7 +228,7 @@ namespace MotionMatching
       
       var found = _database.MotionClips.GetClipData(best);
       
-      if (found.Clip == _clipIndex && math.abs((found.Frame - _currentFrame) * _clip.FrameTime) < SkipFrameTimeDifference)
+      if (found.Clip == _clipIndex && math.abs((found.Frame - _currentFrame) * _clip.FrameTime) < SkipFrameTimeDifference && !clipEnded)
       {
         _timeSinceSearch = 0;
         return;
@@ -233,7 +243,7 @@ namespace MotionMatching
     private void StartTransition(int frame)
     {
       ReadClipPose(frame, _positions, _rotations);
-      ReadClipPose(math.min(frame + 1, _lastFrame), _nextPositions, _nextRotations);
+      ReadClipPose(math.min(frame + 1, _clip.FrameCount - 1), _nextPositions, _nextRotations);
 
       for (var i = 0; i < _rotations.Length; i++)
       {
