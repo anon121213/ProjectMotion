@@ -10,6 +10,7 @@ namespace MotionMatching.Search
     public NativeArray<float>.ReadOnly Features;
     public NativeArray<float> Query;
     public NativeArray<float> PlayedAt;
+    public NativeArray<bool> AllowedRows;
     public float PlayedBefore;
     
     public NativeArray<int> Result;
@@ -21,9 +22,12 @@ namespace MotionMatching.Search
       
       for (var i = 0; i < Features.Length / Query.Length; i++)
       {
+        if (AllowedRows.Length > 0 && !AllowedRows[i])
+          continue;
+          
         if(PlayedAt.Length > 0 && PlayedAt[i] > PlayedBefore)
           continue;
-        
+
         var row = Features.AsReadOnlySpan().Slice(Query.Length * i, Query.Length);
         var cost = MotionSearch.GetCost(Query.AsReadOnlySpan(), row);
 

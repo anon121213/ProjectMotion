@@ -41,5 +41,21 @@ namespace MotionMatching.Characters
       RootHeading = math.mul(RootHeading, _motionMatcher.DeltaRotation);
       _model.SetPose(_motionMatcher.Rotations, _motionMatcher.Positions, RootPosition, RootHeading);
     }
+
+    public void AllowSets(MotionSet[] sets)
+    {
+      Span<int> indexes = stackalloc int[sets.Length];
+
+      for (var i = 0; i < sets.Length; i++)
+      {
+        var index = Array.IndexOf(_config.MotionSets, sets[i]);
+        if (index == -1)
+          throw new Exception($"Motion set {sets[i].name} is not found.");
+        
+        indexes[i] = index;
+      }
+      
+      _motionMatcher.AllowSets(indexes);
+    }
   }
 }

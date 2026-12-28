@@ -33,6 +33,7 @@ namespace MotionMatching
     private readonly float[] _features;
     private readonly float[] _query;
     private readonly float[] _playedAt;
+    private readonly bool[] _allowedRows;
     
     private readonly MotionDatabase _database;
     
@@ -81,12 +82,16 @@ namespace MotionMatching
       _features = new float[_database.Extractors[0].FeaturesCount];
       _query = new float[_database.Extractors[0].FeaturesCount];
       _playedAt = new float[_database.FeatureDatabase.RowCount];
+      _allowedRows = new bool[_database.FeatureDatabase.RowCount];
 
       for (var i = 0; i < _screenRotations.Length; i++)
         _screenRotations[i] = quaternion.identity;
 
       for (var i = 0; i < _playedAt.Length; i++) 
         _playedAt[i] = float.MinValue;
+      
+      for (var i = 0; i < _allowedRows.Length; i++) 
+        _allowedRows[i] = true;
     }
 
     public void Update(float deltaTime, float2 velocity, quaternion heading)
@@ -194,7 +199,7 @@ namespace MotionMatching
 
       var row = _database.MotionClips.GetRow(_clipIndex, _currentFrame);
       MotionSearch.BuildQuery(_database.FeatureDatabase, row, _database.Extractors[0].TrajectoryStart, _trajectory, _query);
-      var best = MotionSearch.FindBest(_database.FeatureDatabase, _query, _playedAt, _clock - RecentlyPlayedTime);
+      var best = MotionSearch.FindBest(_database.FeatureDatabase, _query, _playedAt, _clock - RecentlyPlayedTime, _allowedRows);
       
       if (best < 0)
       {
@@ -261,6 +266,16 @@ namespace MotionMatching
         _playedAt[_database.MotionClips.GetRow(_clipIndex, frame)] = _clock;
     }
 
+    public void AllowSets(ReadOnlySpan<int> sets)
+    {
+      for (var row = 0; row < _allowedRows.Length; row++)
+      {
+        var clip = _database.MotionClips.GetClipData(row);
+        var index = _database.Clips[clip.Clip].SetIndex;
+        _allowedRows[row] = sets.IndexOf(index) >= 0;
+      }
+    }
+    
     private void DampHeightDifference(float deltaTime)
     {
       const float force = 2 * math.LN2 / OffsetHalfLife;

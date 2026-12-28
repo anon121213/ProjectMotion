@@ -22,16 +22,16 @@ namespace MotionMatching.Databases
       var clips = new MotionClip[clipsCount];
       var index = 0;
 
-      foreach (var set in config.MotionSets)
-      foreach (var motion in set.MotionData)
-      {
-        if (motion.Asset == null)
-          throw new Exception($"Motion asset {motion.Path} is missing, you need to bake firs");
+      for (var set = 0; set < config.MotionSets.Length; set++)
+        foreach (var motion in config.MotionSets[set].MotionData)
+        {
+          if (motion.Asset == null)
+            throw new Exception($"Motion asset {motion.Path} is missing, you need to bake firs");
           
-        var clip = motion.Asset.Clip;
-        clips[index] = new MotionClip(clip, motion.FirstFrame, motion.LastFrame);
-        index++;
-      }
+          var clip = motion.Asset.Clip;
+          clips[index] = new MotionClip(clip, motion.FirstFrame, motion.LastFrame, set);
+          index++;
+        }
 
       var dataBase = new MotionDatabase(clips, config.JointData, config.HipsName, config.TrajectoryTimes,
         config.HipsVelocityWeight, config.TrajectoryPositionWeight, config.TrajectoryFacingWeight);

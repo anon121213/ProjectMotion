@@ -26,8 +26,8 @@ namespace MotionMatching.Search
       return cost;
     }
 
-     public static int FindBest(FeatureDatabase database, ReadOnlySpan<float> query,
-      ReadOnlySpan<float> playedAt = default, float playedBefore = 0f)
+    public static int FindBest(FeatureDatabase database, ReadOnlySpan<float> query,
+      ReadOnlySpan<float> playedAt = default, float playedBefore = 0f, ReadOnlySpan<bool> allowedRows = default)
     {
       using var marker = FindBestMarker.Auto();
 
@@ -36,10 +36,12 @@ namespace MotionMatching.Search
       
       var queryTemp = new NativeArray<float>(query.Length, Allocator.TempJob);
       var playedAtTemp = new NativeArray<float>(playedAt.Length, Allocator.TempJob);
+      var allowedRowsTemp = new NativeArray<bool>(allowedRows.Length, Allocator.TempJob);
       var resultTemp = new NativeArray<int>(1, Allocator.TempJob);
 
       query.CopyTo(queryTemp.AsSpan());
       playedAt.CopyTo(playedAtTemp.AsSpan());
+      allowedRows.CopyTo(allowedRowsTemp.AsSpan());
       
       new FindBestJob()
       {
@@ -47,6 +49,7 @@ namespace MotionMatching.Search
         Query = queryTemp,
         PlayedAt = playedAtTemp,
         PlayedBefore = playedBefore,
+        AllowedRows = allowedRowsTemp,
         Result = resultTemp
       }.Run();
       
@@ -54,6 +57,7 @@ namespace MotionMatching.Search
       queryTemp.Dispose();
       playedAtTemp.Dispose();
       resultTemp.Dispose();
+      allowedRowsTemp.Dispose();
       return result;
     }
 
