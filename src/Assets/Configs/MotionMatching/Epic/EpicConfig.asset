@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f76553c8e567e4b888290e52bd73c39e, type: 3}
+  m_Name: EpicConfig
+  m_EditorClassIdentifier: MM.Runtime::MotionMatching.Databases.MotionMatchingConfig
+  <Model>k__BackingField: {fileID: 5866666021909216657, guid: 96d29f5db34bd4289998b3b861232c27, type: 3}
+  <MotionSets>k__BackingField:
+  - {fileID: 11400000, guid: 24076449f1cf34047b7acf43011337d6, type: 2}
+  - {fileID: 11400000, guid: 3974933ccf56c4fa7a300985a4c09e16, type: 2}
+  - {fileID: 11400000, guid: 7234254b360a8437fb9a92cafb33d1de, type: 2}
+  <JointData>k__BackingField:
+  - <JointName>k__BackingField: LeftFoot
+    <PositionWeight>k__BackingField: 1
+    <VelocityWeight>k__BackingField: 1
+  - <JointName>k__BackingField: RightFoot
+    <PositionWeight>k__BackingField: 1
+    <VelocityWeight>k__BackingField: 1
+  - <JointName>k__BackingField: LeftHand
+    <PositionWeight>k__BackingField: 1
+    <VelocityWeight>k__BackingField: 1
+  - <JointName>k__BackingField: RightHand
+    <PositionWeight>k__BackingField: 1
+    <VelocityWeight>k__BackingField: 1
+  <TrajectoryTimes>k__BackingField:
+  - 0.2
+  - 0.4
+  - 0.6
+  <HipsName>k__BackingField: Hips
+  <HipsVelocityWeight>k__BackingField: 1
+  <TrajectoryPositionWeight>k__BackingField: 2
+  <TrajectoryFacingWeight>k__BackingField: 2

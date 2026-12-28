@@ -7,7 +7,7 @@ namespace MotionMatching.Editor
   internal sealed class HumanoidClipImporter : AssetPostprocessor
   {
     private const string ClipsFolder = "Assets/Epic/";
-    private const string AvatarPath = ClipsFolder + "M_Neutral_Walk_Loop_F.fbx";
+    private const string AvatarPath = ClipsFolder + "Walk/M_Neutral_Walk_Loop_F.fbx";
 
     private void OnPreprocessModel()
     {

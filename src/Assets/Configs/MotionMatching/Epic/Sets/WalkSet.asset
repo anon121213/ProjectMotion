@@ -1,0 +1,181 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: daf802607ff5471389298ecca2c3f637, type: 3}
+  m_Name: WalkSet
+  m_EditorClassIdentifier: MM.Runtime::MotionMatching.Databases.MotionSet
+  <SourceFolder>k__BackingField: Assets/Epic/Walk
+  <MotionData>k__BackingField:
+  - <Asset>k__BackingField: {fileID: 11400000, guid: c1db326ea352e4867b6199ac8dc69bec, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 2420db4acd5f94f7897ccf024870f340, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 92
+  - <Asset>k__BackingField: {fileID: 11400000, guid: c9d940116ce7a4a79804275654eac9aa, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: e89e4bee40dc94ff0a33fadcb0610995, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 92
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 269b65332d9534afda40fae2e6b0d933, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 531f40346e23b46dfadb9c1d9b3bfbd8, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 92
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 5ac537f8882c1441db53868aa469b43c, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 5781d9726a1d3409bb030faac9de6e83, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 92
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 9503be554cbc84d17b7742f254a6b0e2, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 12ae2cea049694c6eb3193bb2c553092, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 94
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 0218ee501aaf142bebf7407a0b1e5225, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 49686a7b925084cc296b0a44fafc4145, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 94
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 3f338bcbe9d92460c9306e1c497b9451, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 43e1ddd3fa3be4e728dcce5d5e165c1d, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 102
+  - <Asset>k__BackingField: {fileID: 11400000, guid: e6c0d77bb7280475080fd102463614b7, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: e68b54b9d8b1e404d84d7d9f94a757d2, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 102
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 6bdebc46ffe9d41edbdc3104edcf52d7, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 92f1a20c870964e17b4997a013e21b8c, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 102
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 38ffda350a8fb443e8a8682087787a9f, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 4f58d640847974e2d8bcb5fc1246f0b1, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 132
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 0e480a1095d5541a9bfde514e705f90e, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 4cb2f56be57ec465383ea7a2199b2c4b, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 132
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 5a5f949ba9a6641d1bd8c28623198ebd, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 96890b39b3e0741acb8227e48137b1bd, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 132
+  - <Asset>k__BackingField: {fileID: 11400000, guid: c45a4acd3faed4da89a9ed461467f7bf, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 7f728e2ec18b34428adb3f71b9fb3ec2, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 132
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 0a74b17f529dd4bae95d3691e820d972, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 3bffcf62921e84874aa91aba04e2af1d, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 86
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 84043b64e24c34486b1811fe71b05d1b, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 03472ffcfb4a149749d45e0d7b039284, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 78
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 36280bb123c224207b751fe9e34b1ae6, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 71f1e03304aaa4749bce213cde8db9f1, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 71
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 685d0b9ab913f43258db46d3231782cf, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 358d049188c934c7797882b41b265557, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 80
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 9b9cb9e6efcad43029824cedc49a05f4, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 02f4e7ef398c044cca3fecc553b13b83, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 132
+  - <Asset>k__BackingField: {fileID: 11400000, guid: ca4e7063752f74c2a829c20dfef6d55d, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: c12e049f82cf54e918aeef54337363ed, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 132
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 680060cd882cc411d81a661cc81b0a8d, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 896c555963b824d57bb8d34a917903ac, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 129
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 04ee4fabf7a3e42e68013e49c99eaee8, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: e671885e4e36546228cb50a66ae9b069, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 121
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 6cf98f2af868f4c1fa2914c0796bdb90, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: bb47942ed31a544c88aae7a906f4d909, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 132
+  - <Asset>k__BackingField: {fileID: 11400000, guid: fdf26727c169e472caa072c8377b0a41, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 915ab7786f6b54891a5b92e8f5200ee4, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 132
+  - <Asset>k__BackingField: {fileID: 11400000, guid: fce92047e96f742c9a912d7c5f73bb08, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 6fbe2c23705a946d684f23ea895ddeb5, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 111
+  - <Asset>k__BackingField: {fileID: 11400000, guid: a90854db78ce84af6bd842d934fd299a, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 8aefd2267971348d2a1454b91b2f1934, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 129
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 4c320962e449042aa915a9dc60209805, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: cae5bf43838724604b34c06ecef5dd5b, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 131
+  - <Asset>k__BackingField: {fileID: 11400000, guid: ef96020a5362e41a3bf1a47f71e6dd4f, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 71ed773e96c5c4b4094339cc0dddb464, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 132
+  - <Asset>k__BackingField: {fileID: 11400000, guid: ed881426d88ed4ff18b08aa53904d86f, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: a486f0f3fede448188eddf2c0a9c60ef, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 122
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 53ed6e6ca8530459b8309fedca58e4a5, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: c8ce585bb3d5841d29620bab6243474b, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 123
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 895f1acdb862340e798baffc33f98fde, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: fe3e2a83f666742c6aaefe79b640bffe, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 131
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 4d9a0fb392b1f4d4689968945199b8ca, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 1ced71ffd9fd34c55bd549081a976a09, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 136
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 772ed421d1b9d4a5c90d6528d4ddb118, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 0637971c4286e4b7d9449debbff68513, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 131
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 4a283bb6e04204338ae890dc8ffe1d91, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: a7472d2dd17fd46cea426aef75b44fdd, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 1
+    <LastFrame>k__BackingField: 113

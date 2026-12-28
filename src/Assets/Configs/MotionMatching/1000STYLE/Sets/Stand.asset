@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: daf802607ff5471389298ecca2c3f637, type: 3}
+  m_Name: Stand
+  m_EditorClassIdentifier: MM.Runtime::MotionMatching.Databases.MotionSet
+  <SourceFolder>k__BackingField: 
+  <MotionData>k__BackingField:
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 99a058b17d2d940ff9afacd6d99f36ac, type: 2}
+    <Clip>k__BackingField: {fileID: 0}
+    <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_ID.bvh
+    <FirstFrame>k__BackingField: 655
+    <LastFrame>k__BackingField: 1555

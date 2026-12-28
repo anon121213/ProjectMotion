@@ -17,16 +17,21 @@ namespace MotionMatching.Editor
 
       var config = (MMCharacterConfig)target;
 
-      if (!string.IsNullOrEmpty(config.SourceFolder) && GUILayout.Button("Collect clips"))
-        CollectClips(config);
+      if (GUILayout.Button("Collect clips"))
+        foreach (var set in config.MotionSets)
+          CollectClips(set, config);
 
       if (GUILayout.Button("Bake"))
-        Bake(config);
+        foreach (var set in config.MotionSets)
+          Bake(set, config);
     }
 
-    private static void CollectClips(MMCharacterConfig config)
+    private static void CollectClips(MotionSet set, MMCharacterConfig config)
     {
-      var guids = AssetDatabase.FindAssets("t:AnimationClip", new[] { config.SourceFolder });
+      if (string.IsNullOrEmpty(set.SourceFolder))
+        return;
+      
+      var guids = AssetDatabase.FindAssets("t:AnimationClip", new[] { set.SourceFolder });
       var motions = new MotionsData[guids.Length];
 
       for (var i = 0; i < guids.Length; i++)
@@ -42,21 +47,21 @@ namespace MotionMatching.Editor
           motions[i] = new MotionsData(asset, clip, 1, lastFrame);
       }
 
-      config.MotionData = motions;
-      EditorUtility.SetDirty(config);
+      set.MotionData = motions;
+      EditorUtility.SetDirty(set);
     }
     
-    private static void Bake(MMCharacterConfig config)
+    private static void Bake(MotionSet set, MMCharacterConfig config)
     {
-      for (var i = 0; i < config.MotionData.Length; i++)
+      for (var i = 0; i < set.MotionData.Length; i++)
       {
-        var data = config.MotionData[i];
+        var data = set.MotionData[i];
         var path = data.Clip ? AssetDatabase.GetAssetPath(data.Clip) : data.Path;
         var clip = data.Clip
           ? HumanoidClipBaker.Bake(data.Clip, config.Model)
           : BvhParser.ParseBvh(File.ReadAllText(path)).ToUnityInPlace().ToSkeletonClip(config.HipsName);
         
-        if (config.MotionData[i].Asset == null)
+        if (!set.MotionData[i].Asset)
         {
           var asset = CreateInstance<SkeletonClipAsset>();
           var fileName = Path.GetFileNameWithoutExtension(path);
@@ -65,14 +70,14 @@ namespace MotionMatching.Editor
             Directory.CreateDirectory(ClipsFolder);
           
           AssetDatabase.CreateAsset(asset, $"{ClipsFolder}{fileName}.asset");
-          config.MotionData[i].Asset = asset;
+          set.MotionData[i].Asset = asset;
         }
         
-        config.MotionData[i].Asset.Clip = clip;
-        EditorUtility.SetDirty(config.MotionData[i].Asset);
+        set.MotionData[i].Asset.Clip = clip;
+        EditorUtility.SetDirty(set.MotionData[i].Asset);
       }
 
-      EditorUtility.SetDirty(config);
+      EditorUtility.SetDirty(set);
       AssetDatabase.SaveAssets();
     }
   }

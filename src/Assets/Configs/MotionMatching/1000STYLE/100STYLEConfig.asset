@@ -10,30 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f76553c8e567e4b888290e52bd73c39e, type: 3}
-  m_Name: MMBaseCharacterConfig
+  m_Name: 100STYLEConfig
   m_EditorClassIdentifier: MM.Runtime::MotionMatching.Databases.MotionMatchingConfig
   <Model>k__BackingField: {fileID: 0}
-  <MotionData>k__BackingField:
-  - <Asset>k__BackingField: {fileID: 11400000, guid: fe43bd5a6339149948e435c1a04cfdee, type: 2}
-    <Clip>k__BackingField: {fileID: 0}
-    <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FW.bvh
-    <FirstFrame>k__BackingField: 327
-    <LastFrame>k__BackingField: 7445
-  - <Asset>k__BackingField: {fileID: 11400000, guid: 5c743fac31c4c478aa43ed4407d0956e, type: 2}
-    <Clip>k__BackingField: {fileID: 0}
-    <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_FR.bvh
-    <FirstFrame>k__BackingField: 357
-    <LastFrame>k__BackingField: 4227
-  - <Asset>k__BackingField: {fileID: 11400000, guid: 99a058b17d2d940ff9afacd6d99f36ac, type: 2}
-    <Clip>k__BackingField: {fileID: 0}
-    <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_ID.bvh
-    <FirstFrame>k__BackingField: 655
-    <LastFrame>k__BackingField: 1555
-  - <Asset>k__BackingField: {fileID: 11400000, guid: 954ab2f3b3efc4c64a65a499b4f15aa5, type: 2}
-    <Clip>k__BackingField: {fileID: 0}
-    <Path>k__BackingField: ../Data/100STYLE/Neutral/Neutral_TR1.bvh
-    <FirstFrame>k__BackingField: 304
-    <LastFrame>k__BackingField: 6775
+  <MotionSets>k__BackingField:
+  - {fileID: 11400000, guid: a514fab7aefd4c4988883a30966c98ce, type: 2}
+  - {fileID: 11400000, guid: 9d8a945134fa4fb7b8ff34d068075479, type: 2}
+  - {fileID: 11400000, guid: 4800e1df944194065b209eb08a18d096, type: 2}
   <JointData>k__BackingField:
   - <JointName>k__BackingField: LeftAnkle
     <PositionWeight>k__BackingField: 1
