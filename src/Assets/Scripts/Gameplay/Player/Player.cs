@@ -9,8 +9,8 @@ namespace Gameplay.Player
 {
   public sealed class Player : IInitializable, ITickable, IDisposable
   {
-    private const float MaxSpeed = 2f;
-    private const float MinSpeed = 0.8f;
+    private const float MaxSpeed = 5.5f;
+    private const float MinSpeed = 2.1f;
     
     private readonly IInputService _inputService;
     private readonly MotionMatchingCharacter _mmCharacter;

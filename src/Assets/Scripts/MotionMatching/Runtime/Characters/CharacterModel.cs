@@ -56,6 +56,7 @@ namespace MotionMatching.Characters
       _transforms = new Transform[_bones.Length];
       _defaultRotations = new Quaternion[_bones.Length];
       _jointIndexes = new int[_bones.Length];
+      var isHumanoid = Array.IndexOf(jointNames, nameof(HumanBodyBones.LeftUpperLeg)) >= 0;
       
       for (var i = 0; i < _bones.Length; i++)
       {
@@ -68,7 +69,8 @@ namespace MotionMatching.Characters
         
         _defaultRotations[i] = bone.rotation;
         _transforms[i] = bone;
-        _jointIndexes[i] = Array.IndexOf(jointNames, _bones[i].Joint);
+        var joint = isHumanoid ? _bones[i].Bone.ToString() : _bones[i].Joint;
+        _jointIndexes[i] = Array.IndexOf(jointNames, joint);
       }
     }
 

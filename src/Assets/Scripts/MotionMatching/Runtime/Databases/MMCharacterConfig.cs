@@ -6,7 +6,9 @@ namespace MotionMatching.Databases
   [CreateAssetMenu(fileName = "CharacterConfig", menuName = "MotionMatching/CharacterConfig")]
   internal sealed class MMCharacterConfig : ScriptableObject
   {
-    [field: SerializeField] public MotionsData[] MotionData { get; private set; }
+    [field: SerializeField] public Animator Model { get; private set; }
+    [field: SerializeField] public string SourceFolder { get; private set; }
+    [field: SerializeField] public MotionsData[] MotionData { get; set; }
     [field: SerializeField] public JointWeightData[] JointData { get; private set; }
     [field: SerializeField] public float[] TrajectoryTimes { get; private set; }
     [field: SerializeField] public string HipsName { get; private set; }

@@ -143,3 +143,4 @@ CLAUDE.md
 
 # Motion capture datasets (local only, too large for git)
 /Data/
+/src/Assets/Epic*
