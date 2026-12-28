@@ -156,6 +156,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 0}
     m_Modifications:
     - target: {fileID: -7081843867450336503, guid: c3b8293008cad45d49fc67963776573f, type: 3}
+      propertyPath: _playerConfig
+      value: 
+      objectReference: {fileID: 11400000, guid: d45b59edaf1674ef7bdb718354afd573, type: 2}
+    - target: {fileID: -7081843867450336503, guid: c3b8293008cad45d49fc67963776573f, type: 3}
       propertyPath: _skeletonPreview
       value: 
       objectReference: {fileID: 59872036}

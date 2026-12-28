@@ -1,0 +1,14 @@
+using MotionMatching.Databases;
+using UnityEngine;
+
+namespace Gameplay.Player
+{
+  [CreateAssetMenu(fileName = "PlayerConfig", menuName = "Configs/Gameplay/Player/PlayerConfig")]
+  public sealed class PlayerConfig : ScriptableObject
+  {
+    [field: SerializeField] public MotionSet[] RunMotionSets { get; private set; }
+    [field: SerializeField] public MotionSet[] WalkMotionSets { get; private set; }
+    [field: SerializeField] public float WalkSpeed { get; private set; }
+    [field: SerializeField] public float RunSpeed { get; private set; }
+  }
+}

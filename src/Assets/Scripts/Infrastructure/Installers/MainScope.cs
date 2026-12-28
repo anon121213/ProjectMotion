@@ -12,14 +12,16 @@ namespace Infrastructure.installers
   public sealed class MainScope : LifetimeScope
   {
     [SerializeField] private MotionMatchingCharacter _motionMatchingCharacter;
+    [SerializeField] private PlayerConfig _playerConfig;
     
     protected override void Configure(IContainerBuilder builder)
     {
       RegisterServices(builder);
       
       builder.RegisterInstance(_motionMatchingCharacter);
-      builder.RegisterEntryPoint<Player>();
+      builder.RegisterInstance(_playerConfig);
       builder.RegisterEntryPoint<Bootstrapper>();
+      builder.RegisterEntryPoint<Player>();
     }
 
     private static void RegisterServices(IContainerBuilder builder)

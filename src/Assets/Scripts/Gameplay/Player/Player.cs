@@ -9,15 +9,15 @@ namespace Gameplay.Player
 {
   public sealed class Player : IInitializable, ITickable, IDisposable
   {
-    private const float MaxSpeed = 5.5f;
-    private const float MinSpeed = 2.1f;
-    
     private readonly IInputService _inputService;
     private readonly MotionMatchingCharacter _mmCharacter;
     private readonly MotionLibrary _library;
+    
+    private PlayerConfig _playerConfig;
 
-    public Player(IInputService inputService, MotionMatchingCharacter mmCharacter, MotionLibrary library)
+    public Player(IInputService inputService, PlayerConfig playerConfig, MotionMatchingCharacter mmCharacter, MotionLibrary library)
     {
+      _playerConfig = playerConfig;
       _inputService = inputService;
       _mmCharacter = mmCharacter;
       _library = library;
@@ -25,25 +25,34 @@ namespace Gameplay.Player
 
     public void Initialize()
     {
-      _inputService.Enable();
-      _inputService.OnMove += OnMove;
       _mmCharacter.Initialize(_library);
+      _mmCharacter.AllowSets(_playerConfig.WalkMotionSets);
+      _inputService.Enable();
+      _inputService.OnSprint += OnSprint;
     }
 
     public void Tick()
     {
       _mmCharacter.Tick();
+      OnMove(_inputService.MoveVector);
     }
 
     private void OnMove(Vector2 velocity)
     {
       var normalizedVelocity = velocity.normalized;
-      _mmCharacter.SetVelocity(normalizedVelocity * Mathf.Max(velocity.magnitude * MaxSpeed, MinSpeed));
+      var speed = _inputService.IsSprinting ? _playerConfig.RunSpeed : _playerConfig.WalkSpeed;
+      _mmCharacter.SetVelocity(normalizedVelocity * speed);
+    }
+
+    private void OnSprint(bool isSprinting)
+    {
+      var set = isSprinting ? _playerConfig.RunMotionSets : _playerConfig.WalkMotionSets;
+      _mmCharacter.AllowSets(set);
     }
 
     public void Dispose()
     {
-      _inputService.OnMove -= OnMove;
+      _inputService.OnSprint -= OnSprint;
     }
   }
 }

@@ -14,6 +14,9 @@ namespace Infrastructure.Input
     bool IsMoving { get; }
     Vector2 MoveVector { get; }
     event Action<Vector2> OnMove;
+    
+    bool IsSprinting { get; }
+    event Action<bool> OnSprint;
   }
 
   public sealed class InputService : IInputService, IInitializable, IDisposable
@@ -25,17 +28,28 @@ namespace Infrastructure.Input
     public bool IsMoving { get; private set; }
     public Vector2 MoveVector { get; private set; }
     public event Action<Vector2> OnMove;
-
+    
+    public bool IsSprinting { get; private set; }
+    public event Action<bool> OnSprint;
+    
     public void Initialize()
     {
       _input = new InputSystem_Actions();
       _input.Player.Move.performed += OnMovePerformed;
       _input.Player.Move.canceled += OnMoveCanceled;
+      _input.Player.Sprint.performed += OnSpringPerformed;
+    }
+
+    private void OnSpringPerformed(InputAction.CallbackContext obj)
+    {
+      IsSprinting = !IsSprinting;
+      OnSprint?.Invoke(IsSprinting);
     }
 
     private void OnMoveCanceled(InputAction.CallbackContext obj)
     {
       IsMoving = false;
+      MoveVector = Vector2.zero;
       OnMove?.Invoke(Vector2.zero);
     }
 
@@ -62,6 +76,7 @@ namespace Infrastructure.Input
     {
       _input.Player.Move.performed -= OnMovePerformed;
       _input.Player.Move.canceled -= OnMoveCanceled;
+      _input.Player.Sprint.performed -= OnSpringPerformed;
       _input?.Dispose();
     }
   }
