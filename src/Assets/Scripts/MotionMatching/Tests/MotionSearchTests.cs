@@ -121,6 +121,32 @@ namespace MotionMatching.Tests
       Assert.AreEqual(-1, MotionSearch.FindBest(database, database.GetRow(1), history, 13.9f));
     }
 
+    // ---------- Allowed rows ----------
+
+    // The query is row 1. When it is not allowed, the next best is row 0, then row 2.
+    [TestCase(true, true, true, 1)]
+    [TestCase(true, false, true, 0)]
+    [TestCase(false, false, true, 2)]
+    [TestCase(false, false, false, -1)]
+    public void FindBest_SomeRowsAreNotAllowed_TakesTheBestOfTheRest(bool first, bool second, bool third, int expected)
+    {
+      FeatureDatabase database = Database(1, 3, Step(1f), Step(2f), Step(6f));
+      bool[] allowed = { first, second, third };
+
+      Assert.AreEqual(expected, MotionSearch.FindBest(database, database.GetRow(1), allowedRows: allowed));
+    }
+
+    // Row 0 has just played, row 1 is not allowed. Only row 2 passes both checks.
+    [Test]
+    public void FindBest_NotAllowedAndPlayedRecently_BothAreSkipped()
+    {
+      FeatureDatabase database = Database(1, 3, Step(1f), Step(2f), Step(6f));
+      float[] history = { 14.3f, float.MinValue, float.MinValue };
+      bool[] allowed = { true, false, true };
+
+      Assert.AreEqual(2, MotionSearch.FindBest(database, database.GetRow(1), history, 13.9f, allowed));
+    }
+
     // ---------- Query ----------
 
     // Feature 0 plays the legs, features 1 and 2 play the trajectory.
@@ -206,7 +232,7 @@ namespace MotionMatching.Tests
       math.sincos(math.radians(degrees), out float right, out float forward);
       var look = new float2(right, forward);
       var trajectory = new float[12];
-      DesiredTrajectory.Write(look * WalkSpeed, look, new[] { 0.2f, 0.4f, 0.6f }, trajectory);
+      DesiredTrajectory.Write(StraightTrajectory(look * WalkSpeed, quaternion.identity, 0.2f, 0.4f, 0.6f), quaternion.identity, trajectory);
 
       var query = new float[27];
       MotionSearch.BuildQuery(database, currentRow, TrajectoryStart, trajectory, query);

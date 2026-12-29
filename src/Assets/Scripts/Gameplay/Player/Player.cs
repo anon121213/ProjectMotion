@@ -2,6 +2,7 @@ using System;
 using Infrastructure.Input;
 using MotionMatching.Characters;
 using MotionMatching.Databases;
+using MotionMatching.Features;
 using UnityEngine;
 using VContainer.Unity;
 
@@ -14,7 +15,12 @@ namespace Gameplay.Player
     private readonly MotionLibrary _library;
     private readonly PlayerConfig _playerConfig;
     
+    private MotionSet[] _sets;
+    private TrajectoryPoint[] _trajectory;
+    
     private Vector2 _velocity;
+    private Vector2 _look = Vector2.up;
+    private bool _isSprinting;
 
     public Player(IInputService inputService, PlayerConfig playerConfig, MotionMatchingCharacter mmCharacter, MotionLibrary library)
     {
@@ -27,32 +33,85 @@ namespace Gameplay.Player
     public void Initialize()
     {
       _mmCharacter.Initialize(_library);
-      _mmCharacter.AllowSets(_playerConfig.WalkMotionSets);
+      _trajectory = new TrajectoryPoint[_mmCharacter.TrajectoryTimes.Length];
+      
+      UseSets(_playerConfig.WalkMotionSets);
+      
       _inputService.Enable();
       _inputService.OnSprint += OnSprint;
+      _inputService.OnMove += OnMove;
     }
 
     public void Tick()
     {
       var normalizedVelocity = _inputService.MoveVector.normalized;
-      var speed = _inputService.IsSprinting ? _playerConfig.RunSpeed : _playerConfig.WalkSpeed;
+      var speed = _isSprinting ? _playerConfig.RunSpeed : _playerConfig.WalkSpeed;
+
+      if (normalizedVelocity != Vector2.zero)
+        UseSets(_isSprinting ? _playerConfig.RunMotionSets : _playerConfig.WalkMotionSets);
+
       var target = normalizedVelocity * speed;
       var difference = _velocity - normalizedVelocity * speed;
       difference *= Mathf.Pow(0.5f, Time.deltaTime / _playerConfig.VelocityHalfLife);
       _velocity = target + difference;
-      _mmCharacter.SetVelocity(_velocity);
-      _mmCharacter.Tick();
+
+      if (_velocity.magnitude > 0.3f)
+        _look = _velocity.normalized;
+      
+      PredictTrajectory(target);
+      _mmCharacter.Tick(_trajectory);
     }
 
-    private void OnSprint(bool isSprinting)
+    private void OnMove(Vector2 move)
     {
-      var set = isSprinting ? _playerConfig.RunMotionSets : _playerConfig.WalkMotionSets;
-      _mmCharacter.AllowSets(set);
+      if (move == Vector2.zero)
+        _isSprinting = false;
+    }
+
+    private void OnSprint() =>
+      _isSprinting = !_isSprinting;
+
+    private void UseSets(MotionSet[] sets)
+    {
+      if (_sets == sets)
+        return;
+
+      _sets = sets;
+      _mmCharacter.AllowSets(sets);
+    }
+    
+    private void PredictTrajectory(Vector2 target)
+    {
+      var times = _mmCharacter.TrajectoryTimes;
+      var velocity = _velocity;
+      var position = Vector2.zero;
+      var time = 0f;
+      var look = _look;
+
+      for (var i = 0; i < times.Length; i++)
+      {
+        var step = times[i] - time;
+        var before = velocity;
+
+        var difference = before - target;
+        difference *= Mathf.Pow(0.5f, step / _playerConfig.VelocityHalfLife);
+        velocity = target + difference;
+
+        position += (velocity + before) / 2 * step;
+        time = times[i];
+
+        if (velocity.magnitude > 0.3f) 
+          look = velocity.normalized;
+
+        _trajectory[i].Position = position;
+        _trajectory[i].Look = look;
+      }
     }
 
     public void Dispose()
     {
       _inputService.OnSprint -= OnSprint;
+      _inputService.OnMove -= OnMove;
     }
   }
 }

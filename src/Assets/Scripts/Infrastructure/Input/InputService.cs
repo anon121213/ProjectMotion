@@ -15,8 +15,7 @@ namespace Infrastructure.Input
     Vector2 MoveVector { get; }
     event Action<Vector2> OnMove;
     
-    bool IsSprinting { get; }
-    event Action<bool> OnSprint;
+    event Action OnSprint;
   }
 
   public sealed class InputService : IInputService, IInitializable, IDisposable
@@ -29,8 +28,7 @@ namespace Infrastructure.Input
     public Vector2 MoveVector { get; private set; }
     public event Action<Vector2> OnMove;
     
-    public bool IsSprinting { get; private set; }
-    public event Action<bool> OnSprint;
+    public event Action OnSprint;
     
     public void Initialize()
     {
@@ -42,8 +40,7 @@ namespace Infrastructure.Input
 
     private void OnSpringPerformed(InputAction.CallbackContext obj)
     {
-      IsSprinting = !IsSprinting;
-      OnSprint?.Invoke(IsSprinting);
+      OnSprint?.Invoke();
     }
 
     private void OnMoveCanceled(InputAction.CallbackContext obj)

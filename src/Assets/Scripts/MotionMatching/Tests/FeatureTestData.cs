@@ -17,6 +17,7 @@ namespace MotionMatching.Tests
     private const string IdlePath = "../Data/100STYLE/Neutral/Neutral_ID.bvh";
 
     private static readonly List<IDisposable> _databases = new List<IDisposable>();
+    private static readonly Dictionary<MotionMatcher, float[]> _trajectoryTimes = new Dictionary<MotionMatcher, float[]>();
     private static MotionClip[] _neutralClips;
 
     // The rows of a database are in native memory. Nobody frees it by itself, so the fixtures call this after every test.
@@ -25,6 +26,29 @@ namespace MotionMatching.Tests
       foreach (IDisposable database in _databases)
         database.Dispose();
       _databases.Clear();
+      _trajectoryTimes.Clear();
+    }
+
+    public static MotionMatcher GameMatcher(MotionClip[] clips, float[] trajectoryTimes, params string[] joints)
+    {
+      var matcher = new MotionMatcher(GameDatabase(clips, trajectoryTimes, joints));
+      _trajectoryTimes.Add(matcher, trajectoryTimes);
+      return matcher;
+    }
+
+    // In the game the trajectory comes from the player. Most tests need only the simplest one: from now on the character goes
+    // straight at the same speed and looks where it goes. With zero speed it stays and looks where it already looks.
+    public static void Update(this MotionMatcher matcher, float deltaTime, float2 velocity, quaternion heading) =>
+      matcher.Update(deltaTime, StraightTrajectory(velocity, heading, _trajectoryTimes[matcher]), heading);
+
+    public static TrajectoryPoint[] StraightTrajectory(float2 velocity, quaternion heading, params float[] times)
+    {
+      float2 forward = math.mul(heading, new float3(0f, 0f, 1f)).xz;
+      return Array.ConvertAll(times, time => new TrajectoryPoint
+      {
+        Position = velocity * time,
+        Look = math.normalizesafe(velocity, forward)
+      });
     }
 
     public static float3 Step(float z) => new float3(0f, 0f, z);

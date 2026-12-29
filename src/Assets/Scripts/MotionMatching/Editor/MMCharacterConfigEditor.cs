@@ -44,7 +44,10 @@ namespace MotionMatching.Editor
         var futureFrames = Mathf.RoundToInt(Mathf.Max(config.TrajectoryTimes) * clip.frameRate);
         var lastFrame = frameCount - futureFrames - 1;
 
-          motions[i] = new MotionsData(asset, clip, 1, lastFrame);
+        var old = System.Array.Find(set.MotionData, data => data.Clip == clip);
+        var firstFrame = old.Clip ? old.FirstFrame : 1;
+
+        motions[i] = new MotionsData(asset, clip, firstFrame, lastFrame);
       }
 
       set.MotionData = motions;

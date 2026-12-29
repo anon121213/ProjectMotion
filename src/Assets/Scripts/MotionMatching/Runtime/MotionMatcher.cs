@@ -14,6 +14,7 @@ namespace MotionMatching
     private const float SkipFrameTimeDifference = 0.2f;
     private const float RecentlyPlayedTime = 0.5f;
     private const float SwitchThreshold = 2f;
+    private const float MinSteeringSpeed = 1f;
     
     private SkeletonClip _clip;
     
@@ -94,7 +95,7 @@ namespace MotionMatching
         _allowedRows[i] = true;
     }
 
-    public void Update(float deltaTime, float2 velocity, quaternion heading)
+    public void Update(float deltaTime, ReadOnlySpan<TrajectoryPoint> points, quaternion heading)
     {
       AdvanceClip(deltaTime);
       RememberPlayed(deltaTime);
@@ -108,8 +109,9 @@ namespace MotionMatching
 
       CalculateDeltaPosition(deltaTime, heading);
       CalculateDeltaRotation(deltaTime, clipHeading);
-      
-      WriteStickTrajectory(velocity, heading);
+
+      DesiredTrajectory.Write(points, heading, _trajectory);
+      SteerToStick(deltaTime);
 
       SearchFrame(deltaTime);
     }
@@ -184,14 +186,6 @@ namespace MotionMatching
       DeltaRotation = quaternion.RotateY(turnSpeed * deltaTime);
     }
     
-    private void WriteStickTrajectory(float2 velocity, quaternion heading)
-    {
-      var stick = new float3(velocity.x, 0, velocity.y);
-      var localStick = CharacterSpace.GetLocalDirection(stick, heading).xz;
-      var look = math.normalizesafe(localStick, new float2(0, 1));
-      DesiredTrajectory.Write(localStick, look, _database.TrajectoryTimes, _trajectory);
-    }
-    
     private void SearchFrame(float deltaTime)
     {
       _timeSinceSearch += deltaTime;
@@ -219,8 +213,8 @@ namespace MotionMatching
       
       var cost = MotionSearch.GetCost(_query, _database.FeatureDatabase.GetRow(row));
       var bestCost = MotionSearch.GetCost(_query, _database.FeatureDatabase.GetRow(best));
-
-      if (cost <= bestCost * SwitchThreshold && !clipEnded)
+      
+      if (cost <= bestCost * SwitchThreshold && !clipEnded && _allowedRows[row])
       {
         _timeSinceSearch = 0; 
         return;
@@ -233,7 +227,7 @@ namespace MotionMatching
         _timeSinceSearch = 0;
         return;
       }
-      
+
       UseClip(found.Clip);
       _time = (found.Frame - _firstFrame) * _clip.FrameTime;
       StartTransition(found.Frame);
@@ -305,7 +299,7 @@ namespace MotionMatching
       _differences[joint] = remainder * (_differences[joint] + impulse * deltaTime);
       _differenceSpeeds[joint] = remainder * (_differenceSpeeds[joint] - impulse * force * deltaTime);
     }
-
+    
     private float GetClipHeightSpeed()
     {
       var hipsHeight = _positions[_database.HipsIndex].y;
@@ -317,6 +311,19 @@ namespace MotionMatching
       var difference = math.mul(_nextRotations[joint], math.inverse(_rotations[joint]));
       var converted = RotationVector.FromQuaternion(difference);
       return converted / _clip.FrameTime;
+    }
+    
+    private void SteerToStick(float deltaTime)
+    {
+      if (_trajectory.Length == 0 || math.length(DeltaPosition) / deltaTime < MinSteeringSpeed)
+        return;
+
+      var stickAngle = math.atan2(_trajectory[2], _trajectory[3]);
+      var clipAngle = math.atan2(FoundTrajectory[2], FoundTrajectory[3]);
+      var gap = stickAngle - clipAngle;
+      gap = math.atan2(math.sin(gap), math.cos(gap));
+      var steerSpeed = gap / _database.TrajectoryTimes[0];
+      DeltaRotation = math.mul(DeltaRotation, quaternion.RotateY(steerSpeed * deltaTime));
     }
   }
 }

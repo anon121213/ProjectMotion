@@ -1,5 +1,6 @@
 using System;
 using MotionMatching.Databases;
+using MotionMatching.Features;
 using Unity.Mathematics;
 using UnityEngine;
 
@@ -11,18 +12,17 @@ namespace MotionMatching.Characters
     [SerializeField] private MMCharacterConfig _config;
 
     private MotionMatcher _motionMatcher;
+    private MotionDatabase _dataBase;
     
     internal quaternion RootHeading { get; private set; } = quaternion.identity;
     internal float3 RootPosition { get; private set; }
-    internal ReadOnlySpan<float> TrajectoryTimes => _config.TrajectoryTimes;
     internal ReadOnlySpan<float3> Positions => _motionMatcher.Positions;
     internal ReadOnlySpan<float> FoundTrajectory => _motionMatcher.FoundTrajectory;
     internal ReadOnlySpan<float> StickTrajectory => _motionMatcher.StickTrajectory;
     internal ReadOnlySpan<string> Names => _dataBase.Clips[0].Data.Names;
     internal ReadOnlySpan<int> Parents => _dataBase.Clips[0].Data.Parents;
     
-    private float2 _moveVelocity;
-    private MotionDatabase _dataBase;
+    public ReadOnlySpan<float> TrajectoryTimes => _config.TrajectoryTimes;
 
     public void Initialize(MotionLibrary library)
     {
@@ -31,12 +31,9 @@ namespace MotionMatching.Characters
       _model.Initialize(_dataBase.Clips[0].Data.Names);
     }
 
-    public void SetVelocity(Vector2 velocity) =>
-      _moveVelocity = velocity;
-
-    public void Tick()
+    public void Tick(ReadOnlySpan<TrajectoryPoint> trajectory)
     {
-      _motionMatcher.Update(Time.deltaTime, _moveVelocity, RootHeading);
+      _motionMatcher.Update(Time.deltaTime, trajectory, RootHeading);
       RootPosition += _motionMatcher.DeltaPosition;
       RootHeading = math.mul(RootHeading, _motionMatcher.DeltaRotation);
       _model.SetPose(_motionMatcher.Rotations, _motionMatcher.Positions, RootPosition, RootHeading);

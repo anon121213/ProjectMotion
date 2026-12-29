@@ -179,3 +179,13 @@ MonoBehaviour:
     <Path>k__BackingField: 
     <FirstFrame>k__BackingField: 1
     <LastFrame>k__BackingField: 84
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 04f9a93ea224440a882501ed116a6f0c, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: e8ef6c99eea80412e8aace97e88e2fd5, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 20
+    <LastFrame>k__BackingField: 97
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 4c2f5d2bc29af4bdfa66eef0544c34dd, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 5234384d664c9418f97e5167ffe3be14, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 20
+    <LastFrame>k__BackingField: 82

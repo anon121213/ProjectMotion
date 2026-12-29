@@ -14,6 +14,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: MM.Runtime::MotionMatching.Databases.MotionSet
   <SourceFolder>k__BackingField: Assets/Epic/Walk
   <MotionData>k__BackingField:
+  - <Asset>k__BackingField: {fileID: 11400000, guid: c9d31d0b85578484ea28cb1826e7dc9c, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 2fcd5f567bf4b4111993fd1e790e43eb, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 15
+    <LastFrame>k__BackingField: 116
+  - <Asset>k__BackingField: {fileID: 11400000, guid: 367e52a512a38433abb5dd883e370800, type: 2}
+    <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 4c1d01f533cc6435bb2a6c1a75148140, type: 3}
+    <Path>k__BackingField: 
+    <FirstFrame>k__BackingField: 15
+    <LastFrame>k__BackingField: 114
   - <Asset>k__BackingField: {fileID: 11400000, guid: c1db326ea352e4867b6199ac8dc69bec, type: 2}
     <Clip>k__BackingField: {fileID: 8993902097722301239, guid: 2420db4acd5f94f7897ccf024870f340, type: 3}
     <Path>k__BackingField: 
