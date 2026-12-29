@@ -15,6 +15,7 @@ namespace MotionMatching
     private const float RecentlyPlayedTime = 0.5f;
     private const float SwitchThreshold = 2f;
     private const float MinSteeringSpeed = 1f;
+    private const float MaxSearchTurnSpeed = 60f;
     
     private SkeletonClip _clip;
     
@@ -28,6 +29,7 @@ namespace MotionMatching
     private readonly quaternion[] _nextRotations;
     private readonly quaternion[] _screenRotations;
     private readonly quaternion[] _screenWorldRotations;
+    private readonly float[] _searchTrajectory;
     private readonly float[] _trajectory;
     private readonly float[] _features;
     private readonly float[] _query;
@@ -44,6 +46,7 @@ namespace MotionMatching
     private float _screenHeightSpeed;
     private float _frameFraction;
     private float _clock;
+    private float _lookAngle;
     private int _firstFrame;
     private int _lastFrame;
     private int _currentFrame;
@@ -51,6 +54,8 @@ namespace MotionMatching
 
     public float3 DeltaPosition { get; private set; }
     public quaternion DeltaRotation { get; private set; }
+    public bool IsLeftFootStanding { get; private set; }
+    public bool IsRightFootStanding { get; private set; }
     
     public ReadOnlySpan<float3> Positions => _screenPositions;
     public ReadOnlySpan<quaternion> Rotations => _screenWorldRotations;
@@ -75,6 +80,7 @@ namespace MotionMatching
       _screenRotations = new quaternion[_clip.Parents.Length];
       _screenWorldRotations = new quaternion[_clip.Parents.Length];
       _trajectory = new float[_database.TrajectoryTimes.Length * FeatureExtractor.FeaturesPerTrajectory];
+      _searchTrajectory = new float[_trajectory.Length];
       
       _features = new float[_database.Extractors[0].FeaturesCount];
       _query = new float[_database.Extractors[0].FeaturesCount];
@@ -95,6 +101,9 @@ namespace MotionMatching
     {
       AdvanceClip(deltaTime);
       RememberPlayed(deltaTime);
+
+      IsLeftFootStanding = _database.LeftFootContacts[_clipIndex][_currentFrame];
+      IsRightFootStanding = _database.RightFootContacts[_clipIndex][_currentFrame];
       
       var clipHeading = ReadClipPose(_currentFrame, _positions, _rotations);
       ReadClipPose(math.min(_currentFrame + 1, _clip.FrameCount - 1), _nextPositions, _nextRotations);
@@ -108,7 +117,7 @@ namespace MotionMatching
 
       DesiredTrajectory.Write(points, heading, _trajectory);
       SteerToStick(deltaTime);
-
+      WriteSearchTrajectory(points, deltaTime);
       SearchFrame(deltaTime);
     }
 
@@ -144,13 +153,13 @@ namespace MotionMatching
       for (var i = 0; i < _rotations.Length; i++)
       {
         var clip = math.slerp(_rotations[i], _nextRotations[i], _frameFraction);
-        DampJointDifference(i, deltaTime);
+        Damper.Damp(ref _differences[i], ref _differenceSpeeds[i], OffsetHalfLife, deltaTime);
         _screenSpeeds[i] = _differenceSpeeds[i] + GetClipJointSpeed(i);
         _screenRotations[i] = math.mul(RotationVector.ToQuaternion(_differences[i]), clip);
         _rotations[i] = _screenRotations[i];
       }
 
-      DampHeightDifference(deltaTime);
+      Damper.Damp(ref _heightDifference, ref _heightDifferenceSpeed, OffsetHalfLife, deltaTime);
       _screenHeightSpeed = _heightDifferenceSpeed + GetClipHeightSpeed();
       _positions[_database.HipsIndex].y = math.lerp(_positions[_database.HipsIndex].y, _nextPositions[_database.HipsIndex].y, _frameFraction) + _heightDifference;
       _screenHeight = _positions[_database.HipsIndex].y;
@@ -191,7 +200,7 @@ namespace MotionMatching
       var clipEnded = _currentFrame == _lastFrame;
 
       var row = _database.MotionClips.GetRow(_clipIndex, _currentFrame);
-      MotionSearch.BuildQuery(_database.FeatureDatabase, row, _database.Extractors[0].TrajectoryStart, _trajectory, _query);
+      MotionSearch.BuildQuery(_database.FeatureDatabase, row, _database.Extractors[0].TrajectoryStart, _searchTrajectory, _query);
       var best = MotionSearch.FindBest(_database.FeatureDatabase, _query, _playedAt, _clock - RecentlyPlayedTime, _allowedRows);
       
       if (best < 0)
@@ -267,32 +276,14 @@ namespace MotionMatching
 
     public void AllowSets(ReadOnlySpan<int> sets)
     {
-      for (var row = 0; row < _allowedRows.Length; row++)
+      var row = 0;
+
+      foreach (var clip in _database.Clips)
       {
-        var clip = _database.MotionClips.GetClipData(row);
-        var index = _database.Clips[clip.Clip].SetIndex;
-        _allowedRows[row] = sets.IndexOf(index) >= 0;
+        var isAllowed = sets.IndexOf(clip.SetIndex) >= 0;
+        _allowedRows.AsSpan(row, clip.RowCount).Fill(isAllowed);
+        row += clip.RowCount;
       }
-    }
-    
-    private void DampHeightDifference(float deltaTime)
-    {
-      const float force = 2 * math.LN2 / OffsetHalfLife;
-      var remainder = math.exp(-force * deltaTime);
-      var impulse = _heightDifferenceSpeed + _heightDifference * force;
-
-      _heightDifference = remainder * (_heightDifference + impulse * deltaTime);
-      _heightDifferenceSpeed = remainder * (_heightDifferenceSpeed - impulse * force * deltaTime);
-    }
-
-    private void DampJointDifference(int joint, float deltaTime)
-    {
-      const float force = 2 * math.LN2 / OffsetHalfLife;
-      var remainder = math.exp(-force * deltaTime);
-      var impulse = _differenceSpeeds[joint] + _differences[joint] * force;
-
-      _differences[joint] = remainder * (_differences[joint] + impulse * deltaTime);
-      _differenceSpeeds[joint] = remainder * (_differenceSpeeds[joint] - impulse * force * deltaTime);
     }
     
     private float GetClipHeightSpeed()
@@ -319,6 +310,49 @@ namespace MotionMatching
       gap = math.atan2(math.sin(gap), math.cos(gap));
       var steerSpeed = gap / _database.TrajectoryTimes[0];
       DeltaRotation = math.mul(DeltaRotation, quaternion.RotateY(steerSpeed * deltaTime));
+    }
+    
+    private void WriteSearchTrajectory(ReadOnlySpan<TrajectoryPoint> points, float deltaTime)
+    {
+      _trajectory.CopyTo(_searchTrajectory, 0);
+
+      if (points.Length == 0)
+        return;
+
+      var look = points[^1].Look;
+      var lookAngle = math.atan2(look.x, look.y);
+      var turnSpeed = math.abs(GetAngleDifference(lookAngle, _lookAngle)) / deltaTime;
+      _lookAngle = lookAngle;
+
+      var maxSpeed = math.radians(MaxSearchTurnSpeed);
+
+      if (turnSpeed < maxSpeed)
+        return;
+
+      for (var i = 0; i < points.Length; i++)
+      {
+        var start = i * FeatureExtractor.FeaturesPerTrajectory;
+        var angle = math.atan2(_trajectory[start + 2], _trajectory[start + 3]);
+        var limit = maxSpeed * _database.TrajectoryTimes[i];
+        var turn = math.clamp(angle, -limit, limit) - angle;
+
+        TurnSearchPoint(start, turn);
+        TurnSearchPoint(start + 2, turn);
+      }
+    }
+
+    private void TurnSearchPoint(int cell, float angle)
+    {
+      var point = new float3(_searchTrajectory[cell], 0, _searchTrajectory[cell + 1]);
+      point = math.mul(quaternion.RotateY(angle), point);
+      _searchTrajectory[cell] = point.x;
+      _searchTrajectory[cell + 1] = point.z;
+    }
+
+    private static float GetAngleDifference(float to, float from)
+    {
+      var difference = to - from;
+      return math.atan2(math.sin(difference), math.cos(difference));
     }
   }
 }

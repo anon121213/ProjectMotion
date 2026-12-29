@@ -74,7 +74,7 @@ namespace MotionMatching.Characters
       }
     }
 
-    public void SetPose(ReadOnlySpan<quaternion> rotations, ReadOnlySpan<float3> positions, float3 rootPosition, quaternion heading)
+    public void SetPose(ReadOnlySpan<float3> positions, ReadOnlySpan<quaternion> rotations, float3 rootPosition, quaternion heading)
     {
       for (var i = 0; i < _transforms.Length; i++)
       {

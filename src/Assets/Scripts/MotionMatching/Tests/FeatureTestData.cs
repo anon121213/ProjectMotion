@@ -74,10 +74,12 @@ namespace MotionMatching.Tests
     }
 
     // What the character has in the game: the joints and the hips have weight 1, the trajectory has weight 2.
+    // The matcher does not look at the contacts of the feet, so any joint can be the toes here.
     public static MotionDatabase GameDatabase(MotionClip[] clips, float[] trajectoryTimes, params string[] joints)
     {
       JointWeightData[] weights = Array.ConvertAll(joints, joint => new JointWeightData(joint, 1f, 1f));
-      var database = new MotionDatabase(clips, weights, "Hips", trajectoryTimes, 1f, 2f, 2f);
+      string anyJoint = clips[0].Data.Names[^1];
+      var database = new MotionDatabase(clips, weights, "Hips", anyJoint, anyJoint, trajectoryTimes, 1f, 2f, 2f);
       _databases.Add(database);
       return database;
     }

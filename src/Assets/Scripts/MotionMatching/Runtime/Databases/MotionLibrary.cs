@@ -33,8 +33,8 @@ namespace MotionMatching.Databases
           index++;
         }
 
-      var dataBase = new MotionDatabase(clips, config.JointData, config.HipsName, config.TrajectoryTimes,
-        config.HipsVelocityWeight, config.TrajectoryPositionWeight, config.TrajectoryFacingWeight);
+      var dataBase = new MotionDatabase(clips, config.JointData, config.HipsName, config.LeftToesName, config.RightToesName,
+        config.TrajectoryTimes, config.HipsVelocityWeight, config.TrajectoryPositionWeight, config.TrajectoryFacingWeight);
       _configs.TryAdd(config, dataBase);
       return dataBase;
     }

@@ -91,6 +91,29 @@ namespace MotionMatching.Tests
       Assert.AreEqual(5f, HipsSpeed(database.Extractors[1]), Tolerance, "fast clip");
     }
 
+    // In the first clip the left foot swings and the right one stands, in the second clip it is the other way round.
+    [Test]
+    public void FootContacts_EveryClipAndEveryFootHasItsOwn()
+    {
+      MotionClip[] clips = { Clip(SwingingFoot("LeftLeg")), Clip(SwingingFoot("RightLeg")) };
+      using MotionDatabase database = Build("LeftToes", "RightToes", clips);
+
+      bool[] swings = { false, false, false, false };
+      bool[] stands = { true, true, true, true };
+      Assert.AreEqual(swings, database.LeftFootContacts[0], "clip 0, left");
+      Assert.AreEqual(stands, database.RightFootContacts[0], "clip 0, right");
+      Assert.AreEqual(stands, database.LeftFootContacts[1], "clip 1, left");
+      Assert.AreEqual(swings, database.RightFootContacts[1], "clip 1, right");
+    }
+
+    // A typo in the config: the message has to say which name is wrong.
+    [TestCase("Paw", "RightFoot")]
+    [TestCase("LeftFoot", "Paw")]
+    public void Constructor_UnknownToes_ThrowsWithTheirName(string leftToes, string rightToes)
+    {
+      Assert.That(() => Build(leftToes, rightToes, Clip(Body())), Throws.Exception.With.Message.Contains("Paw"));
+    }
+
     // ---------- Real files ----------
 
     // The files of one dataset have one skeleton. All weights are different, so a weight in a wrong cell is found:
@@ -101,7 +124,7 @@ namespace MotionMatching.Tests
       MotionClip[] clips = NeutralClips();
       FeatureDatabase plain = Database(Array.ConvertAll(clips, clip => FeetExtractor(clip.Data)), 1f, clips);
       JointWeightData[] joints = { new JointWeightData("LeftAnkle", 3f, 4f), new JointWeightData("RightAnkle", 5f, 6f) };
-      using var database = new MotionDatabase(clips, joints, "Hips", new[] { 0.2f, 0.4f, 0.6f }, 7f, 8f, 9f);
+      using var database = new MotionDatabase(clips, joints, "Hips", "LeftToe", "RightToe", new[] { 0.2f, 0.4f, 0.6f }, 7f, 8f, 9f);
 
       float[] weights =
       {
@@ -132,8 +155,12 @@ namespace MotionMatching.Tests
     }
 
     // Only the hips are used for the search, so a missing foot is found by the skeleton check and by nothing else.
+    // Most of these tests are not about the feet, so any joint can be the toes.
     private static MotionDatabase Build(params MotionClip[] clips) =>
-      new MotionDatabase(clips, Array.Empty<JointWeightData>(), "Hips", Array.Empty<float>(), 1f, 1f, 1f);
+      Build(clips[0].Data.Names[^1], clips[0].Data.Names[^1], clips);
+
+    private static MotionDatabase Build(string leftToes, string rightToes, params MotionClip[] clips) =>
+      new MotionDatabase(clips, Array.Empty<JointWeightData>(), "Hips", leftToes, rightToes, Array.Empty<float>(), 1f, 1f, 1f);
 
     private static MotionClip Clip(SkeletonClip data) => new MotionClip(data, 1, 3);
 
@@ -142,6 +169,15 @@ namespace MotionMatching.Tests
     // Nobody moves, and four frames last one second each.
     private static SkeletonClip Skeleton(string[] names, int[] parents) =>
       PosedClip(names, parents, new float3[names.Length], 1f, 4, frame => float3.zero, (frame, joint) => quaternion.identity);
+
+    // The legs hang one meter down. One of them turns around by 90 degrees every second, so its toes go more than a meter per second.
+    private static SkeletonClip SwingingFoot(string leg)
+    {
+      var down = new float3(0f, -1f, 0f);
+      return PosedClip(new[] { "Hips", "LeftLeg", "LeftToes", "RightLeg", "RightToes" }, new[] { -1, 0, 1, 0, 3 },
+        new[] { float3.zero, float3.zero, down + Step(1f), float3.zero, down + Step(1f) }, 1f, 4, frame => float3.zero,
+        (frame, joint) => joint == leg ? Rotation(new float3(0f, 90f * frame, 0f)) : quaternion.identity);
+    }
 
     private static float HipsSpeed(FeatureExtractor extractor)
     {

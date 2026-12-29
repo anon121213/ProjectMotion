@@ -35,6 +35,8 @@ MonoBehaviour:
   - 0.4
   - 0.6
   <HipsName>k__BackingField: Hips
+  <LeftToesName>k__BackingField: LeftToe
+  <RightToesName>k__BackingField: RightToe
   <HipsVelocityWeight>k__BackingField: 1
   <TrajectoryPositionWeight>k__BackingField: 2
   <TrajectoryFacingWeight>k__BackingField: 2
