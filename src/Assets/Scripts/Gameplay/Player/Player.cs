@@ -14,6 +14,7 @@ namespace Gameplay.Player
     private readonly MotionMatchingCharacter _mmCharacter;
     private readonly MotionLibrary _library;
     private readonly PlayerConfig _playerConfig;
+    private readonly PlayerCamera _playerCamera;
     
     private MotionSet[] _sets;
     private TrajectoryPoint[] _trajectory;
@@ -22,12 +23,14 @@ namespace Gameplay.Player
     private Vector2 _look = Vector2.up;
     private bool _isSprinting;
 
-    public Player(IInputService inputService, PlayerConfig playerConfig, MotionMatchingCharacter mmCharacter, MotionLibrary library)
+    public Player(IInputService inputService, PlayerConfig playerConfig, MotionMatchingCharacter mmCharacter, MotionLibrary library,
+      PlayerCamera playerCamera)
     {
       _playerConfig = playerConfig;
       _inputService = inputService;
       _mmCharacter = mmCharacter;
       _library = library;
+      _playerCamera = playerCamera;
     }
 
     public void Initialize()
@@ -37,6 +40,8 @@ namespace Gameplay.Player
       
       UseSets(_playerConfig.WalkMotionSets);
       
+      Cursor.lockState = CursorLockMode.Locked;
+      
       _inputService.Enable();
       _inputService.OnSprint += OnSprint;
       _inputService.OnMove += OnMove;
@@ -44,8 +49,12 @@ namespace Gameplay.Player
 
     public void Tick()
     {
-      var normalizedVelocity = _inputService.MoveVector.normalized;
+      RotateCamera();
+      
       var speed = _isSprinting ? _playerConfig.RunSpeed : _playerConfig.WalkSpeed;
+      var stick = _inputService.MoveVector.normalized;
+      var worldStick = Quaternion.Euler(0, _playerCamera.Yaw, 0f) * new Vector3(stick.x, 0, stick.y);
+      var normalizedVelocity = new Vector2(worldStick.x, worldStick.z);
 
       if (normalizedVelocity != Vector2.zero)
         UseSets(_isSprinting ? _playerConfig.RunMotionSets : _playerConfig.WalkMotionSets);
@@ -60,6 +69,16 @@ namespace Gameplay.Player
       
       PredictTrajectory(target);
       _mmCharacter.Tick(_trajectory);
+      _playerCamera.Follow(_mmCharacter.transform.position);
+    }
+
+    private void RotateCamera()
+    {
+      var sensitivity = _inputService.IsLookFromGamepad
+        ? _playerConfig.StickLookSpeed * Time.deltaTime
+        : _playerConfig.MouseSensitivity;
+      
+      _playerCamera.Rotate(_inputService.Look * sensitivity);
     }
 
     private void OnMove(Vector2 move)

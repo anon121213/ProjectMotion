@@ -36,6 +36,7 @@ namespace MotionMatching.Characters
       _motionMatcher.Update(Time.deltaTime, trajectory, RootHeading);
       RootPosition += _motionMatcher.DeltaPosition;
       RootHeading = math.mul(RootHeading, _motionMatcher.DeltaRotation);
+      transform.SetPositionAndRotation(RootPosition, RootHeading);
       _model.SetPose(_motionMatcher.Rotations, _motionMatcher.Positions, RootPosition, RootHeading);
     }
 

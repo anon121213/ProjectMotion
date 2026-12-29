@@ -13,6 +13,7 @@ namespace Infrastructure.installers
   {
     [SerializeField] private MotionMatchingCharacter _motionMatchingCharacter;
     [SerializeField] private PlayerConfig _playerConfig;
+    [SerializeField] private PlayerCamera _playerCamera;
     
     protected override void Configure(IContainerBuilder builder)
     {
@@ -20,6 +21,7 @@ namespace Infrastructure.installers
       
       builder.RegisterInstance(_motionMatchingCharacter);
       builder.RegisterInstance(_playerConfig);
+      builder.RegisterInstance(_playerCamera);
       builder.RegisterEntryPoint<Bootstrapper>();
       builder.RegisterEntryPoint<Player>();
     }

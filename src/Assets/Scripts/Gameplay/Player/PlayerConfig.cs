@@ -11,5 +11,7 @@ namespace Gameplay.Player
     [field: SerializeField] public float WalkSpeed { get; private set; }
     [field: SerializeField] public float RunSpeed { get; private set; }
     [field: SerializeField] public float VelocityHalfLife { get; private set; }
+    [field: SerializeField] public float MouseSensitivity { get; private set; } = 0.1f;
+    [field: SerializeField] public float StickLookSpeed { get; private set; } = 200f;
   }
 }
