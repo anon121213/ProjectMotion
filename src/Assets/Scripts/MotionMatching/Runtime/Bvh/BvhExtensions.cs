@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using MotionMatching.Animation;
+using MotionMatching.Features;
 using Unity.Mathematics;
 
 namespace MotionMatching.Bvh
@@ -47,6 +48,7 @@ namespace MotionMatching.Bvh
     {
       var hipsPositions = new float3[data.FrameCount];
       var allRotations = new quaternion[data.Parents.Length * data.FrameCount];
+      var headings = new quaternion[data.FrameCount];
       
       var positions = new float3[data.Parents.Length];
       var rotations = new quaternion[data.Parents.Length];
@@ -60,12 +62,13 @@ namespace MotionMatching.Bvh
       {
         ForwardKinematics.ReadLocalPose(data, frame, positions, rotations);
         hipsPositions[frame] = positions[hipsIndex];
+        headings[frame] = CharacterSpace.GetHeading(rotations[hipsIndex]);
 
         for (var joint = 0; joint < data.Parents.Length; joint++) 
           allRotations[rotations.Length * frame + joint] = rotations[joint];
       }
       
-      return new SkeletonClip(data.Names, data.Parents, data.Offsets, data.FrameTime, data.FrameCount, hipsIndex, allRotations, hipsPositions);
+      return new SkeletonClip(data.Names, data.Parents, data.Offsets, data.FrameTime, data.FrameCount, hipsIndex, allRotations, hipsPositions, headings);
     }
   }
 }

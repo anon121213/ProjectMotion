@@ -53,6 +53,18 @@ namespace MotionMatching.Tests
       AssertEqual(new float3(0f, 1f, 0.2f), matcher.Positions[1], "the bone in front of the hips");
     }
 
+    // The actor walks sideways: faces to the right of the room, and the hips are turned 40 degrees further.
+    // The character faces forward, so the turn of the hips stays in the pose.
+    [Test]
+    public void Positions_HipsAreTurnedAway_KeepTheirTurn()
+    {
+      MotionMatcher matcher = Matcher(FacingClip(_ => 90f, _ => 40f), 1, 3);
+
+      matcher.Update(DeltaTime, NoStick, quaternion.identity);
+
+      AssertEqual(math.mul(Heading(40f), new float3(0f, 0f, 0.2f)), matcher.Positions[1], "the bone in front of the hips");
+    }
+
     // The actor leans 30 degrees forward and crosses the room in different directions.
     // Taken off the place, it is always the same lean, it never turns to the side or backward.
     [TestCase(0f)]
@@ -144,6 +156,29 @@ namespace MotionMatching.Tests
     public void DeltaRotation_IsTheTurnOfTheActor(float startDegrees, float degreesPerFrame, float expected)
     {
       MotionMatcher matcher = Matcher(Clip(0.1f, 4, frame => new float4(0f, 1f, 0f, startDegrees + frame * degreesPerFrame)), 1, 3);
+
+      matcher.Update(DeltaTime, NoStick, quaternion.identity);
+
+      Assert.AreEqual(expected, Degrees(matcher.DeltaRotation), DegreesTolerance);
+    }
+
+    // The clip turns faster and faster: 0, 5, 20 and 45 degrees. Frame 3 is 25 degrees away from frame 2, not from the first ones.
+    [Test]
+    public void DeltaRotation_IsMeasuredFromThePreviousFrame()
+    {
+      MotionMatcher matcher = Matcher(Clip(0.1f, 6, frame => new float4(0f, 1f, 0f, frame * frame * 5f)), 3, 5);
+
+      matcher.Update(DeltaTime, NoStick, quaternion.identity);
+
+      Assert.AreEqual(12.5f, Degrees(matcher.DeltaRotation), DegreesTolerance);
+    }
+
+    // The hips swing 10 degrees in every frame, but the actor faces the same way: the character must not turn with the hips.
+    [TestCase(0f, 0f)]
+    [TestCase(4f, 2f)]
+    public void DeltaRotation_HipsSwing_FollowsTheFacing(float facingPerFrame, float expected)
+    {
+      MotionMatcher matcher = Matcher(FacingClip(frame => frame * facingPerFrame, frame => frame * 10f), 2, 4);
 
       matcher.Update(DeltaTime, NoStick, quaternion.identity);
 
@@ -1069,6 +1104,17 @@ namespace MotionMatching.Tests
       frameTime, frameCount,
       frame => hips(frame).xyz,
       (frame, joint) => joint == "Hips" ? Heading(hips(frame).w) : quaternion.identity);
+
+    // The same two joints at zero. For every frame the functions return where the actor faces in the room
+    // and how much further the hips are turned, in degrees.
+    private static SkeletonClip FacingClip(Func<int, float> facing, Func<int, float> hips) => PosedClip(
+      new[] { "Hips", "Needle" },
+      new[] { -1, 0 },
+      new[] { float3.zero, new float3(0f, 0f, 0.2f) },
+      0.1f, 6,
+      frame => float3.zero,
+      (frame, joint) => joint == "Hips" ? Heading(facing(frame) + hips(frame)) : quaternion.identity,
+      frame => Heading(facing(frame)));
 
     // Three joints: the hips at zero, a bone 0.2 m in front of them and a bone 0.2 m to the right.
     // For every frame the function returns the rotation of the hips in degrees:

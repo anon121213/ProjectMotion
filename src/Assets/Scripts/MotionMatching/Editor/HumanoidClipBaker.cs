@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using MotionMatching.Animation;
+using MotionMatching.Features;
 using Unity.Mathematics;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.Playables;
 
@@ -18,6 +20,9 @@ namespace MotionMatching.Editor
       HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes,
       HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes,
     };
+
+    // The root bone of an Unreal skeleton has its Z axis up.
+    private static readonly Quaternion RootAxes = Quaternion.Euler(-90f, 0f, 0f);
 
     public static SkeletonClip Bake(AnimationClip clip, Animator model)
     {
@@ -53,14 +58,23 @@ namespace MotionMatching.Editor
         Debug.Log($"{names[i]}: parent {(parents[i] < 0 ? "none" : names[parents[i]])}, offset {offsets[i]}");
       }
 
+      var root = GetRootCurves(clip);
+
+      // With a motion node Unity stores the pose relative to where the root bone starts. The rotation is put back here.
+      // The place stays shifted for the whole clip, which is fine: only differences between frames are used.
+      if (root != null)
+        animator.transform.rotation = GetRootRotation(root, 0f);
+
       var playable = AnimationPlayableUtilities.PlayClip(animator, clip, out var graph);
       graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
 
       var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+      var hipsIndex = bones.IndexOf(hips);
       var frameCount = Mathf.RoundToInt(clip.length * clip.frameRate) + 1;
       
       var rotations = new quaternion[frameCount * bones.Count];
       var hipsPositions = new float3[frameCount];
+      var headings = new quaternion[frameCount];
       var worldRotations = new Quaternion[bones.Count];
       
       for (var frame = 0; frame < frameCount; frame++)
@@ -80,15 +94,36 @@ namespace MotionMatching.Editor
 
           rotations[bones.Count * frame + i] = local;
         }
+
+        var facing = root != null
+          ? GetRootRotation(root, frame / clip.frameRate) * Quaternion.Inverse(RootAxes)
+          : worldRotations[hipsIndex];
+
+        headings[frame] = CharacterSpace.GetHeading(facing);
       }
 
       var frameTime = 1f / clip.frameRate;
-      var hipsIndex = bones.IndexOf(hips);
       
       graph.Destroy();
       Object.DestroyImmediate(animator.gameObject);
-      return new SkeletonClip(names.ToArray(), parents, offsets, frameTime, frameCount, hipsIndex, rotations, hipsPositions);
+      return new SkeletonClip(names.ToArray(), parents, offsets, frameTime, frameCount, hipsIndex, rotations, hipsPositions, headings);
     }
+
+    private static AnimationCurve[] GetRootCurves(AnimationClip clip)
+    {
+      if (!clip.hasMotionCurves)
+        return null;
+
+      var curves = new AnimationCurve[4];
+
+      for (var i = 0; i < curves.Length; i++)
+        curves[i] = AnimationUtility.GetEditorCurve(clip, "", typeof(Animator), $"MotionQ.{"xyzw"[i]}");
+
+      return curves;
+    }
+
+    private static Quaternion GetRootRotation(AnimationCurve[] curves, float time) =>
+      new(curves[0].Evaluate(time), curves[1].Evaluate(time), curves[2].Evaluate(time), curves[3].Evaluate(time));
 
     private static int FindParent(List<Transform> bones, Transform bone)
     {

@@ -38,7 +38,7 @@ namespace Gameplay.Player
       _mmCharacter.Initialize(_library);
       _trajectory = new TrajectoryPoint[_mmCharacter.TrajectoryTimes.Length];
       
-      UseSets(_playerConfig.WalkMotionSets);
+      UseSets(_playerConfig.StandMotionSets);
       
       Cursor.lockState = CursorLockMode.Locked;
       
@@ -55,17 +55,25 @@ namespace Gameplay.Player
       var stick = _inputService.MoveVector.normalized;
       var worldStick = Quaternion.Euler(0, _playerCamera.Yaw, 0f) * new Vector3(stick.x, 0, stick.y);
       var normalizedVelocity = new Vector2(worldStick.x, worldStick.z);
-
+      
       if (normalizedVelocity != Vector2.zero)
-        UseSets(_isSprinting ? _playerConfig.RunMotionSets : _playerConfig.WalkMotionSets);
+        UseSets(GetMovingSets());
+      else if (_velocity.magnitude < 0.3f) 
+        UseSets(_playerConfig.StandMotionSets);
 
       var target = normalizedVelocity * speed;
       var difference = _velocity - normalizedVelocity * speed;
       difference *= Mathf.Pow(0.5f, Time.deltaTime / _playerConfig.VelocityHalfLife);
       _velocity = target + difference;
 
-      if (_velocity.magnitude > 0.3f)
+      if (_velocity.magnitude > 0.3f && !_inputService.IsAiming)
         _look = _velocity.normalized;
+      else if (_inputService.IsAiming)
+      {
+        var cameraForward = Quaternion.Euler(0, _playerCamera.Yaw, 0f) * Vector3.forward;
+        var cameraLook = new Vector2(cameraForward.x, cameraForward.z);       
+        _look = cameraLook;
+      } 
       
       PredictTrajectory(target);
       _mmCharacter.Tick(_trajectory);
@@ -118,13 +126,21 @@ namespace Gameplay.Player
 
         position += (velocity + before) / 2 * step;
         time = times[i];
-
-        if (velocity.magnitude > 0.3f) 
+        
+        if (velocity.magnitude > 0.3f && !_inputService.IsAiming)
           look = velocity.normalized;
 
         _trajectory[i].Position = position;
         _trajectory[i].Look = look;
       }
+    }
+    
+    private MotionSet[] GetMovingSets()
+    {
+      if (_inputService.IsAiming)
+        return _isSprinting ? _playerConfig.RunAimMotionSets : _playerConfig.WalkAimMotionSets;
+
+      return _isSprinting ? _playerConfig.RunMotionSets : _playerConfig.WalkMotionSets;
     }
 
     public void Dispose()

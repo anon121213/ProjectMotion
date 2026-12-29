@@ -16,10 +16,11 @@ namespace MotionMatching.Animation
     [field: SerializeField] public int HipsIndex { get; private set; }
 
     [field: SerializeField] public quaternion[] Rotations { get; private set; }
+    [field: SerializeField] public quaternion[] Headings { get; private set; }
     [field: SerializeField] public float3[] HipsPositions { get; private set; }
 
     public SkeletonClip(string[] names, int[] parents, float3[] offsets, float frameTime, 
-      int frameCount, int hipsIndex, quaternion[] rotations, float3[] hipsPositions)
+      int frameCount, int hipsIndex, quaternion[] rotations, float3[] hipsPositions, quaternion[] headings)
     {
       Names = names;
       Parents = parents;
@@ -29,6 +30,7 @@ namespace MotionMatching.Animation
       HipsIndex = hipsIndex;
       Rotations = rotations;
       HipsPositions = hipsPositions;
+      Headings = headings;
     }
   }
 }

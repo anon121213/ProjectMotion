@@ -20,6 +20,8 @@ namespace Infrastructure.Input
     Vector2 Look { get; }
     bool IsLookFromGamepad { get; }
     event Action<Vector2> OnLook;
+
+    bool IsAiming { get; }
   }
 
   public sealed class InputService : IInputService, IInitializable, IDisposable
@@ -37,6 +39,8 @@ namespace Infrastructure.Input
     public event Action<Vector2> OnLook;
     public Vector2 Look { get; private set; }
     public bool IsLookFromGamepad { get; private set; }
+    
+    public bool IsAiming => _input.Player.Aim.IsPressed();
 
     public void Initialize()
     {

@@ -14,10 +14,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Gameplay.Player.PlayerConfig
   <RunMotionSets>k__BackingField:
   - {fileID: 11400000, guid: 7234254b360a8437fb9a92cafb33d1de, type: 2}
-  - {fileID: 11400000, guid: 24076449f1cf34047b7acf43011337d6, type: 2}
   <WalkMotionSets>k__BackingField:
   - {fileID: 11400000, guid: 3974933ccf56c4fa7a300985a4c09e16, type: 2}
+  <WalkAimMotionSets>k__BackingField:
+  - {fileID: 11400000, guid: 14d482f94f7e4c218bbb8b73bc8000c7, type: 2}
+  <RunAimMotionSets>k__BackingField:
+  - {fileID: 11400000, guid: 9df5ea8c9d814e1db65b753f1628543c, type: 2}
+  <StandMotionSets>k__BackingField:
   - {fileID: 11400000, guid: 24076449f1cf34047b7acf43011337d6, type: 2}
   <WalkSpeed>k__BackingField: 2.1
   <RunSpeed>k__BackingField: 5.5
   <VelocityHalfLife>k__BackingField: 0.2
+  <MouseSensitivity>k__BackingField: 0.1
+  <StickLookSpeed>k__BackingField: 200

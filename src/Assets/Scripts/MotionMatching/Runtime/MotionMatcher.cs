@@ -19,14 +19,12 @@ namespace MotionMatching
     private SkeletonClip _clip;
     
     private readonly float3[] _positions;
-    private readonly float3[] _previousPositions;
     private readonly float3[] _nextPositions;
     private readonly float3[] _screenPositions;
     private readonly float3[] _differences;
     private readonly float3[] _differenceSpeeds;
     private readonly float3[] _screenSpeeds;
     private readonly quaternion[] _rotations;
-    private readonly quaternion[] _previousRotations;
     private readonly quaternion[] _nextRotations;
     private readonly quaternion[] _screenRotations;
     private readonly quaternion[] _screenWorldRotations;
@@ -67,14 +65,12 @@ namespace MotionMatching
       _lastFrame = database.Clips[0].LastFrame;
 
       _positions = new float3[_clip.Parents.Length];
-      _previousPositions = new float3[_clip.Parents.Length];
       _nextPositions = new float3[_clip.Parents.Length];
       _screenPositions = new float3[_clip.Parents.Length];
       _differences = new float3[_clip.Parents.Length];
       _differenceSpeeds = new float3[_clip.Parents.Length];
       _screenSpeeds = new float3[_clip.Parents.Length];
       _rotations = new quaternion[_clip.Parents.Length];
-      _previousRotations = new quaternion[_clip.Parents.Length];
       _nextRotations = new quaternion[_clip.Parents.Length];
       _screenRotations = new quaternion[_clip.Parents.Length];
       _screenWorldRotations = new quaternion[_clip.Parents.Length];
@@ -177,8 +173,7 @@ namespace MotionMatching
 
     private void CalculateDeltaRotation(float deltaTime, quaternion clipHeading)
     {
-      ForwardKinematics.ComputePose(_clip, _currentFrame - 1, _previousPositions, _previousRotations);
-      var previousHeading = CharacterSpace.GetHeading(_previousRotations[_database.HipsIndex]);
+      var previousHeading = _clip.Headings[_currentFrame - 1];
       var forward = math.mul(clipHeading, new float3(0, 0, 1));
       var turned = CharacterSpace.GetLocalDirection(forward, previousHeading);
       var angle = math.atan2(turned.x, turned.z);
@@ -253,7 +248,7 @@ namespace MotionMatching
     {
       ForwardKinematics.ReadLocalPose(_clip, frame, positions, rotations);
       
-      var clipHeading = CharacterSpace.GetHeading(rotations[_database.HipsIndex]);
+      var clipHeading = _clip.Headings[frame];
       rotations[_database.HipsIndex] = math.mul(math.inverse(clipHeading), rotations[_database.HipsIndex]);
       positions[_database.HipsIndex].x = 0;
       positions[_database.HipsIndex].z = 0;

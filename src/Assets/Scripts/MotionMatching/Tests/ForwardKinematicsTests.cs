@@ -221,7 +221,8 @@ namespace MotionMatching.Tests
         Turn(30f), Turn(40f), Turn(50f),
         Turn(60f), Turn(70f), Turn(80f)
       },
-      new[] { new float3(-5f, 100f, 7f), new float3(-5f, 200f, 7f), new float3(-5f, 300f, 7f) });
+      new[] { new float3(-5f, 100f, 7f), new float3(-5f, 200f, 7f), new float3(-5f, 300f, 7f) },
+      new[] { quaternion.identity, quaternion.identity, quaternion.identity });
 
     private static quaternion Turn(float degrees) => quaternion.RotateY(math.radians(degrees));
 

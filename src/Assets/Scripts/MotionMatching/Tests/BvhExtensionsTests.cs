@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using MotionMatching.Animation;
 using MotionMatching.Bvh;
+using MotionMatching.Features;
 using NUnit.Framework;
 using Unity.Mathematics;
 
@@ -157,6 +158,18 @@ Frame Time: 0.016667
       Assert.AreEqual(2, clip.HipsPositions.Length);
       AssertFloat3(new float3(0f, 0.9f, 0f), clip.HipsPositions[0], "frame 0");
       AssertFloat3(new float3(-0.01f, 0.91f, 0.02f), clip.HipsPositions[1], "frame 1");
+    }
+
+    // BVH has no root bone, so the character faces where the hips do. In frame 1 the hips lean too, and the lean is not a part of it.
+    [Test]
+    public void ToSkeletonClip_Headings_OneForEveryFrame_FromTheHips()
+    {
+      BvhData data = BvhParser.ParseBvh(BvhTestData.TwoBranchSkeleton).ToUnityInPlace();
+      SkeletonClip clip = data.ToSkeletonClip("Hips");
+
+      Assert.AreEqual(2, clip.Headings.Length);
+      AssertRotation(quaternion.identity, clip.Headings[0], "frame 0");
+      AssertRotation(CharacterSpace.GetHeading(ForwardKinematics.GetLocalRotation(data, 1, clip.HipsIndex)), clip.Headings[1], "frame 1");
     }
 
     // The place of the hips is their offset plus their channels.

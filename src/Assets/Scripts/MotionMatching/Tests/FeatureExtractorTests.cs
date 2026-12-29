@@ -99,6 +99,23 @@ namespace MotionMatching.Tests
       AssertFeatures(StepFeatures, Extract(data, Feet, 1));
     }
 
+    // A character that walks sideways turns the hips away from where it faces. The features follow the facing, not the hips.
+    [TestCase(0f)]
+    [TestCase(90f)]
+    [TestCase(-120f)]
+    public void Extract_HipsAreTurnedAway_FollowsTheFacing(float turn)
+    {
+      float3 Place(float3 point) => math.mul(quaternion.RotateY(math.radians(turn)), point);
+
+      SkeletonClip data = Clip(FrameTime,
+        Frame(Place(HipsBefore), Place(LeftFoot), Place(RightBefore), turn + 15f, hipsTurn: 25f),
+        Frame(Place(HipsAfter), Place(LeftFoot), Place(RightAfter), turn, hipsTurn: 38f),
+        Frame(Place(HipsNext), Far, Far, turn + TurnNext, hipsTurn: -30f),
+        Frame(Place(HipsLater), Far, Far, turn + TurnLater, hipsTurn: 12f));
+
+      AssertFeatures(StepFeatures, Extract(data, Feet, 1));
+    }
+
     // ---------- Velocity ----------
 
     [TestCase(0.5f, 2f, 1f)]
@@ -329,17 +346,23 @@ namespace MotionMatching.Tests
       Frame(HipsNext, Far, Far, TurnNext),
       Frame(HipsLater, Far, Far, TurnLater));
 
-    // Where the hips and the feet are in one frame, in the room, and how the hips are turned.
+    // Where the hips and the feet are in one frame, in the room, how the hips are turned and where the character faces.
     private struct Points
     {
       public float3 Hips;
       public float3 Left;
       public float3 Right;
       public quaternion HipsRotation;
+      public quaternion Heading;
     }
 
-    private static Points Frame(float3 hips, float3 left, float3 right, float turn = 0f, float lean = 0f) =>
-      new Points { Hips = hips, Left = left, Right = right, HipsRotation = FeatureTestData.Rotation(new float3(lean, turn, 0f)) };
+    private static Points Frame(float3 hips, float3 left, float3 right, float turn = 0f, float lean = 0f, float hipsTurn = 0f) =>
+      new Points
+      {
+        Hips = hips, Left = left, Right = right,
+        HipsRotation = FeatureTestData.Rotation(new float3(lean, turn + hipsTurn, 0f)),
+        Heading = FeatureTestData.Rotation(new float3(0f, turn, 0f))
+      };
 
     // The first joint of a skeleton is not always the hips: here it is a root that stays at the origin.
     // Only the hips can be moved, other joints can only be turned. So a foot is the end of a leg of two bones,
@@ -361,7 +384,8 @@ namespace MotionMatching.Tests
           "RightLeg" => LegRotation(frames[frame].Right),
           "RightKnee" => KneeRotation(frames[frame].Right),
           _ => quaternion.identity
-        });
+        },
+        frame => frames[frame].Heading);
     }
 
     // The leg looks at the point and leans back by half of the knee, so the foot stays on the line to the point.

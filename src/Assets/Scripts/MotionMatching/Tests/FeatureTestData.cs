@@ -94,20 +94,23 @@ namespace MotionMatching.Tests
         frame => positions[frame], (frame, joint) => quaternion.identity);
     }
 
-    // A clip made of two functions: where the hips are in a frame, and how a joint is rotated in it.
+    // A clip made of functions: where the hips are in a frame, how a joint is rotated in it and where the character faces.
+    // Without the last one the character faces where the hips do.
     public static SkeletonClip PosedClip(string[] names, int[] parents, float3[] offsets, float frameTime, int frameCount,
-      Func<int, float3> hipsPosition, Func<int, string, quaternion> rotation)
+      Func<int, float3> hipsPosition, Func<int, string, quaternion> rotation, Func<int, quaternion> heading = null)
     {
       var hipsPositions = new float3[frameCount];
       var rotations = new quaternion[frameCount * names.Length];
+      var headings = new quaternion[frameCount];
       for (int frame = 0; frame < frameCount; frame++)
       {
         hipsPositions[frame] = hipsPosition(frame);
+        headings[frame] = heading?.Invoke(frame) ?? CharacterSpace.GetHeading(rotation(frame, "Hips"));
         for (int joint = 0; joint < names.Length; joint++)
           rotations[frame * names.Length + joint] = rotation(frame, names[joint]);
       }
 
-      return new SkeletonClip(names, parents, offsets, frameTime, frameCount, Array.IndexOf(names, "Hips"), rotations, hipsPositions);
+      return new SkeletonClip(names, parents, offsets, frameTime, frameCount, Array.IndexOf(names, "Hips"), rotations, hipsPositions, headings);
     }
 
     // x is the lean forward, y is the turn to the right, z lifts the right side.

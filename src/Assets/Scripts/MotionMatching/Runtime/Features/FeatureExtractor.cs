@@ -75,7 +75,7 @@ namespace MotionMatching.Features
 
       ForwardKinematics.ComputePose(_data, frame - 1, _previousPositions, _rotations);
       ForwardKinematics.ComputePose(_data, frame, _positions, _rotations);
-      var heading = CharacterSpace.GetHeading(_rotations[_hipsIndex]);
+      var heading = _data.Headings[frame];
       
       foreach (var joint in _jointIndexes)
       {
@@ -94,7 +94,7 @@ namespace MotionMatching.Features
         ForwardKinematics.ComputePose(_data, frame + offset, _nextPositions, _rotations);
         
         var localPosition = CharacterSpace.GetLocalPosition(_nextPositions[_hipsIndex], _positions[_hipsIndex], heading);
-        var futureHeading = CharacterSpace.GetHeading(_rotations[_hipsIndex]);
+        var futureHeading = _data.Headings[frame + offset];
         var futureDirection = CharacterSpace.GetLocalDirection(math.mul(futureHeading, new float3(0, 0, 1)), heading);
         
         AddFeature(features, localPosition.x); 
