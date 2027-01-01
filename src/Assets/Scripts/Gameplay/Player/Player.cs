@@ -11,7 +11,7 @@ namespace Gameplay.Player
   public sealed class Player : IInitializable, ITickable, IDisposable
   {
     private readonly IInputService _inputService;
-    private readonly MotionMatchingCharacter _mmCharacter;
+    private readonly PlayerView _view;
     private readonly MotionLibrary _library;
     private readonly PlayerConfig _playerConfig;
     private readonly PlayerCamera _playerCamera;
@@ -22,13 +22,16 @@ namespace Gameplay.Player
     private Vector2 _velocity;
     private Vector2 _look;
     private bool _isSprinting;
+    
+    private CharacterController _characterController => _view.CharacterController;
+    private MotionMatchingCharacter _mmCharacter => _view.MMCharacter;
 
-    public Player(IInputService inputService, PlayerConfig playerConfig, MotionMatchingCharacter mmCharacter, MotionLibrary library,
+    public Player(IInputService inputService, PlayerConfig playerConfig, PlayerView view, MotionLibrary library,
       PlayerCamera playerCamera)
     {
       _playerConfig = playerConfig;
       _inputService = inputService;
-      _mmCharacter = mmCharacter;
+      _view = view;
       _library = library;
       _playerCamera = playerCamera;
     }
@@ -80,7 +83,10 @@ namespace Gameplay.Player
       
       PredictTrajectory(target);
       _mmCharacter.Tick(_trajectory);
-      _playerCamera.Follow(_mmCharacter.transform.position);
+      _characterController.Move(_mmCharacter.DeltaPosition);
+      _mmCharacter.transform.rotation *= _mmCharacter.DeltaRotation;
+      _mmCharacter.ApplyPose();
+      _playerCamera.Follow(_characterController.transform.position);
     }
 
     private void RotateCamera()

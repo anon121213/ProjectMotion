@@ -19,20 +19,22 @@ namespace MotionMatching.Characters
     private float3[] _positions;
     private quaternion[] _rotations;
     
-    internal quaternion RootHeading { get; private set; } = quaternion.identity;
-    internal float3 RootPosition { get; private set; }
     internal ReadOnlySpan<float3> Positions => _positions;
     internal ReadOnlySpan<float> FoundTrajectory => _motionMatcher.FoundTrajectory;
     internal ReadOnlySpan<float> StickTrajectory => _motionMatcher.StickTrajectory;
     internal ReadOnlySpan<string> Names => _dataBase.Clips[0].Data.Names;
     internal ReadOnlySpan<int> Parents => _dataBase.Clips[0].Data.Parents;
+    internal float3 RootPosition => transform.position;
+    internal quaternion RootHeading => transform.rotation;
+    
+    public float3 DeltaPosition => _motionMatcher.DeltaPosition;
+    public quaternion DeltaRotation => _motionMatcher.DeltaRotation;
     
     public ReadOnlySpan<float> TrajectoryTimes => _config.TrajectoryTimes;
 
     public void Initialize(MotionLibrary library)
     {
-      RootPosition = transform.position;
-      RootHeading = CharacterSpace.GetHeading(transform.rotation);
+      transform.rotation = CharacterSpace.GetHeading(transform.rotation);
       
       _dataBase = library.Get(_config);
       _leftLeg = new Leg(Parents, _dataBase.LeftToesIndex);
@@ -43,12 +45,11 @@ namespace MotionMatching.Characters
       _model.Initialize(_dataBase.Clips[0].Data.Names);
     }
 
-    public void Tick(ReadOnlySpan<TrajectoryPoint> trajectory)
-    {
+    public void Tick(ReadOnlySpan<TrajectoryPoint> trajectory) => 
       _motionMatcher.Update(Time.deltaTime, trajectory, RootHeading);
-      RootPosition += _motionMatcher.DeltaPosition;
-      RootHeading = math.mul(RootHeading, _motionMatcher.DeltaRotation);
-      transform.SetPositionAndRotation(RootPosition, RootHeading);
+
+    public void ApplyPose()
+    {
       _motionMatcher.Positions.CopyTo(_positions);
       _motionMatcher.Rotations.CopyTo(_rotations);
       _rightLeg.Place(_positions, _rotations, RootPosition, RootHeading, _motionMatcher.IsRightFootStanding, Time.deltaTime);
