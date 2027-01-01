@@ -27,3 +27,6 @@ MonoBehaviour:
   <VelocityHalfLife>k__BackingField: 0.2
   <MouseSensitivity>k__BackingField: 0.1
   <StickLookSpeed>k__BackingField: 200
+  <ObstacleMask>k__BackingField:
+    serializedVersion: 2
+    m_Bits: 4294967231
