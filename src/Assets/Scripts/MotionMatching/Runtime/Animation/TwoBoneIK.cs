@@ -39,7 +39,7 @@ namespace MotionMatching.Animation
       shinTurn = math.mul(swing, bend);
     }
 
-    private static quaternion GetSwing(float3 from, float3 to) =>
+    public static quaternion GetSwing(float3 from, float3 to) =>
       math.normalize(new quaternion(new float4(math.cross(from, to), 1f + math.dot(from, to))));
     
     public static float SoftenReach(float distance, float start, float fullLength)

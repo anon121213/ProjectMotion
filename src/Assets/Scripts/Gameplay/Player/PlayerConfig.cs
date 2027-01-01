@@ -17,5 +17,7 @@ namespace Gameplay.Player
     [field: SerializeField] public float MouseSensitivity { get; private set; } = 0.1f;
     [field: SerializeField] public float StickLookSpeed { get; private set; } = 200f;
     [field: SerializeField] public LayerMask ObstacleMask { get; private set; }
+    [field: SerializeField] public float Gravity { get; private set; } = -20f;
+    [field: SerializeField] public float WallSlideAngle { get; private set; } = 50f;
   }
 }

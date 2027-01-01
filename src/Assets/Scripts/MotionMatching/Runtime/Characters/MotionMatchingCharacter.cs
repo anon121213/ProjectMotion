@@ -11,7 +11,12 @@ namespace MotionMatching.Characters
   {
     [SerializeField] private CharacterModel _model;
     [SerializeField] private MMCharacterConfig _config;
+    [SerializeField] private LayerMask _groundMask;
+    [SerializeField] private float _groundReach = 0.6f;
 
+    private readonly StepSmoother _rightStep = new();
+    private readonly StepSmoother _leftStep = new();
+    
     private MotionMatcher _motionMatcher;
     private MotionDatabase _dataBase;
     private Leg _leftLeg;
@@ -48,12 +53,33 @@ namespace MotionMatching.Characters
     public void Tick(ReadOnlySpan<TrajectoryPoint> trajectory) => 
       _motionMatcher.Update(Time.deltaTime, trajectory, RootHeading);
 
-    public void ApplyPose()
+    public void ApplyPose(bool isGrounded)
     {
       _motionMatcher.Positions.CopyTo(_positions);
       _motionMatcher.Rotations.CopyTo(_rotations);
-      _rightLeg.Place(_positions, _rotations, RootPosition, RootHeading, _motionMatcher.IsRightFootStanding, Time.deltaTime);
-      _leftLeg.Place(_positions, _rotations, RootPosition, RootHeading, _motionMatcher.IsLeftFootStanding, Time.deltaTime);
+      
+      var rightToes = _rightLeg.GetToes(_positions, RootPosition, RootHeading, _motionMatcher.IsRightFootStanding, Time.deltaTime);
+      var rightHeight = GetLift(rightToes, isGrounded, out var rightNormal);
+      var rightLift = LookAhead(_rightLeg, rightToes, rightHeight, rightNormal, isGrounded, _motionMatcher.IsRightFootStanding);
+      rightHeight = SmoothLift(_rightStep, rightToes, rightLift, isGrounded);
+      
+      var leftToes = _leftLeg.GetToes(_positions, RootPosition, RootHeading, _motionMatcher.IsLeftFootStanding, Time.deltaTime);
+      var leftHeight = GetLift(leftToes, isGrounded, out var leftNormal);
+      var leftLift = LookAhead(_leftLeg, leftToes, leftHeight, leftNormal, isGrounded, _motionMatcher.IsLeftFootStanding);
+      leftHeight = SmoothLift(_leftStep, leftToes, leftLift, isGrounded);
+      
+      var rightDifference = _rightLeg.AimAnkle(_positions, RootHeading, rightHeight, rightNormal);
+      var leftDifference = _leftLeg.AimAnkle(_positions, RootHeading, leftHeight, leftNormal);
+      
+      var lowestLift = math.min(0, math.min(leftDifference, rightDifference));
+      lowestLift = math.max(lowestLift, -0.4f);
+      
+      for (var i = 0; i < _positions.Length; i++)
+        _positions[i].y += lowestLift;
+
+      _rightLeg.Place(_positions, _rotations);
+      _leftLeg.Place(_positions, _rotations);
+      
       _model.SetPose(_positions, _rotations, RootPosition, RootHeading);
     }
 
@@ -71,6 +97,38 @@ namespace MotionMatching.Characters
       }
       
       _motionMatcher.AllowSets(indexes);
+    }
+
+    private float GetLift(float3 toes, bool isGrounded, out float3 normal)
+    {
+      normal = Vector3.up;
+
+      if (!isGrounded)
+        return 0;
+
+      var start = new Vector3(toes.x, RootPosition.y + _groundReach, toes.z);
+      if (!Physics.Raycast(start, Vector3.down, out var hit, _groundReach * 2, _groundMask))
+        return 0;
+
+      normal = hit.normal;
+      return hit.point.y - RootPosition.y;
+    }
+    
+    private float SmoothLift(StepSmoother step, float3 toes, float lift, bool isGrounded)
+    {
+      var ground = new float3(toes.x, RootPosition.y + lift, toes.z);
+      return step.GetHeight(ground, isGrounded, Time.deltaTime) - RootPosition.y;
+    }
+    
+    private float LookAhead(Leg leg, float3 toes, float lift, float3 normal, bool isGrounded, bool isStanding)
+    {
+      if (isStanding || normal.y < 0.99f)
+        return lift;
+
+      var ahead = toes + leg.Velocity * 0.1f;
+      var aheadLift = GetLift(ahead, isGrounded, out _);
+
+      return math.max(aheadLift, lift);
     }
   }
 }

@@ -30,3 +30,4 @@ MonoBehaviour:
   <ObstacleMask>k__BackingField:
     serializedVersion: 2
     m_Bits: 4294967231
+  <Gravity>k__BackingField: -20

@@ -26,6 +26,7 @@ namespace Gameplay.Player
     private Vector2 _look;
     private bool _isSprinting;
     private bool _isStopped;
+    private float _fallSpeed;
     
     private CharacterController _characterController => _view.CharacterController;
     private MotionMatchingCharacter _mmCharacter => _view.MMCharacter;
@@ -68,8 +69,9 @@ namespace Gameplay.Player
       
       var target = normalizedVelocity * speed;
       var touch = normalizedVelocity * TouchDistance;
-      SlideAlongWalls(Vector2.zero, touch, ref _velocity);
-      SlideAlongWalls(Vector2.zero, touch, ref target);
+      var place = _characterController.transform.position;
+      SlideAlongWalls(place, touch, ref _velocity);
+      SlideAlongWalls(place, touch, ref target);
 
       if (target.magnitude > 0.3f)
         UseSets(GetMovingSets());
@@ -91,9 +93,9 @@ namespace Gameplay.Player
       
       PredictTrajectory(target);
       _mmCharacter.Tick(_trajectory);
-      _characterController.Move(_mmCharacter.DeltaPosition);
+      MoveWithGravity(_mmCharacter.DeltaPosition);
       _mmCharacter.transform.rotation *= _mmCharacter.DeltaRotation;
-      _mmCharacter.ApplyPose();
+      _mmCharacter.ApplyPose(_characterController.isGrounded);
       _playerCamera.Follow(_characterController.transform.position);
     }
 
@@ -132,7 +134,8 @@ namespace Gameplay.Player
     {
       var times = _mmCharacter.TrajectoryTimes;
       var velocity = _velocity;
-      var position = Vector2.zero;
+      var start = _characterController.transform.position;
+      var position = start;
       var time = 0f;
       var look = _look;
 
@@ -145,23 +148,38 @@ namespace Gameplay.Player
         difference *= Mathf.Pow(0.5f, step / _playerConfig.VelocityHalfLife);
         velocity = target + difference;
 
-        position = SlideAlongWalls(position, (velocity + before) / 2 * step, ref velocity);
+        position = WalkOnGround(position, (velocity + before) / 2 * step, ref velocity);
         time = times[i];
         
         if (velocity.magnitude > 0.3f && !_inputService.IsAiming)
           look = velocity.normalized;
 
-        _trajectory[i].Position = position;
+        _trajectory[i].Position = new Vector2(position.x - start.x, position.z - start.z);
         _trajectory[i].Look = look;
       }
     }
     
-    private Vector2 SlideAlongWalls(Vector2 position, Vector2 move, ref Vector2 velocity)
+    private Vector3 WalkOnGround(Vector3 position, Vector2 move, ref Vector2 velocity)
+    {
+      var parts = Mathf.CeilToInt(move.magnitude / _characterController.radius);
+
+      for (var i = 0; i < parts; i++)
+      {
+        position = SlideAlongWalls(position, move / parts, ref velocity);
+
+        if (FindGround(position, out var height))
+          position.y = height;
+      }
+
+      return position;
+    }
+
+    private Vector3 SlideAlongWalls(Vector3 position, Vector2 move, ref Vector2 velocity)
     {
       var skin = _characterController.skinWidth;
       var radius = _characterController.radius;
-      var bottom = _characterController.transform.position + Vector3.up * (radius + _characterController.stepOffset);
-      var top = _characterController.transform.position + Vector3.up * (_characterController.height - radius);
+      var bottom = Vector3.up * (radius + _characterController.stepOffset);
+      var top = Vector3.up * (_characterController.height - radius);
 
       for (var i = 0; i < MaxWalls; i++)
       {
@@ -169,17 +187,23 @@ namespace Gameplay.Player
         if (distance < 0.0001f)
           return position;
 
-        var offset = new Vector3(position.x, 0, position.y);
         var direction = new Vector3(move.x, 0, move.y) / distance;
 
-        if (!Physics.CapsuleCast(bottom + offset, top + offset, radius, direction, out var hit, distance + skin, _playerConfig.ObstacleMask)
+        if (!Physics.CapsuleCast(position + bottom, position + top, radius, direction, out var hit, distance + skin, _playerConfig.ObstacleMask)
             || Vector3.Angle(hit.normal, Vector3.up) <= _characterController.slopeLimit)
-          return position + move;
+          return position + direction * distance;
 
         var free = move / distance * Mathf.Max(0, hit.distance - skin);
         var normal = new Vector2(hit.normal.x, hit.normal.z).normalized;
 
-        position += free;
+        position += new Vector3(free.x, 0, free.y);
+
+        if (Vector2.Angle(move, -normal) < 90 - _playerConfig.WallSlideAngle)
+        {
+          velocity = Vector2.zero;
+          return position;
+        }
+
         move = RemoveWallPart(move - free, normal);
         velocity = RemoveWallPart(velocity, normal);
       }
@@ -189,6 +213,39 @@ namespace Gameplay.Player
 
     private static Vector2 RemoveWallPart(Vector2 vector, Vector2 normal) =>
       vector - normal * Mathf.Min(0, Vector2.Dot(vector, normal));
+
+    private void MoveWithGravity(Vector3 delta)
+    {
+      var reach = _characterController.stepOffset + new Vector2(delta.x, delta.z).magnitude;
+
+      if (_characterController.isGrounded && HasGroundUnderCenter(_characterController.transform.position + delta, reach))
+      {
+        _fallSpeed = 0;
+        _characterController.Move(delta + Vector3.down * reach);
+        return;
+      }
+
+      var height = _characterController.transform.position.y;
+      _fallSpeed += _playerConfig.Gravity * Time.deltaTime;
+
+      var collision = _characterController.Move(delta + Vector3.up * (_fallSpeed * Time.deltaTime));
+      if ((collision & CollisionFlags.Below) != 0)
+        _fallSpeed = Mathf.Clamp((_characterController.transform.position.y - height) / Time.deltaTime, _fallSpeed, 0);
+    }
+
+    private bool HasGroundUnderCenter(Vector3 position, float reach) =>
+      Physics.Raycast(position + Vector3.up * reach, Vector3.down, reach * 2, _playerConfig.ObstacleMask);
+
+    private bool FindGround(Vector3 position, out float height)
+    {
+      var radius = _characterController.radius;
+      var stepOffset = _characterController.stepOffset;
+      var start = position + Vector3.up * (radius + stepOffset);
+      var isFound = Physics.SphereCast(start, radius, Vector3.down, out var hit, stepOffset * 2, _playerConfig.ObstacleMask);
+
+      height = start.y - radius - hit.distance;
+      return isFound;
+    }
 
     private MotionSet[] GetMovingSets()
     {

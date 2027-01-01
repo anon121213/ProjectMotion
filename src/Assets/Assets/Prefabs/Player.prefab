@@ -318,6 +318,10 @@ PrefabInstance:
       propertyPath: _config
       value: 
       objectReference: {fileID: 11400000, guid: 1576c2667f70e41d083358329b850805, type: 2}
+    - target: {fileID: 7329168783694999419, guid: 370a1665dcdf64cd788953d6d705af98, type: 3}
+      propertyPath: _groundMask.m_Bits
+      value: 17
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
