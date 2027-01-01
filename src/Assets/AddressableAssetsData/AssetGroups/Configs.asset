@@ -22,6 +22,12 @@ MonoBehaviour:
     - Config
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 753910c85c2bb443292cff1824ad4942
+    m_Address: Assets/Configs/MotionMatching/Epic
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: d45b59edaf1674ef7bdb718354afd573
     m_Address: Assets/Configs/PlayerConfig.asset
     m_ReadOnly: 0

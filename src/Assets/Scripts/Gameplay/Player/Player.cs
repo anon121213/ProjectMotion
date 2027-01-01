@@ -20,7 +20,7 @@ namespace Gameplay.Player
     private TrajectoryPoint[] _trajectory;
     
     private Vector2 _velocity;
-    private Vector2 _look = Vector2.up;
+    private Vector2 _look;
     private bool _isSprinting;
 
     public Player(IInputService inputService, PlayerConfig playerConfig, MotionMatchingCharacter mmCharacter, MotionLibrary library,
@@ -37,6 +37,9 @@ namespace Gameplay.Player
     {
       _mmCharacter.Initialize(_library);
       _trajectory = new TrajectoryPoint[_mmCharacter.TrajectoryTimes.Length];
+      
+      var forward = _mmCharacter.transform.forward;
+      _look = new Vector2(forward.x, forward.z);
       
       UseSets(_playerConfig.StandMotionSets);
       

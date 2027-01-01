@@ -12,6 +12,9 @@ namespace Gameplay.Player
 
     public float Yaw { get; private set; }
 
+    private void Awake() =>
+      Yaw = transform.eulerAngles.y;
+
     public void Rotate(Vector2 degrees)
     {
       Yaw += degrees.x;

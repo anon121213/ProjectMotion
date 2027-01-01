@@ -31,6 +31,9 @@ namespace MotionMatching.Characters
 
     public void Initialize(MotionLibrary library)
     {
+      RootPosition = transform.position;
+      RootHeading = CharacterSpace.GetHeading(transform.rotation);
+      
       _dataBase = library.Get(_config);
       _leftLeg = new Leg(Parents, _dataBase.LeftToesIndex);
       _rightLeg = new Leg(Parents, _dataBase.RightToesIndex);
